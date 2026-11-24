@@ -5,6 +5,12 @@ const {
 } = require("./drawUtils");
 const { isDark, compositeColors } = require("./colors");
 const { drawEvaluationBarSvg } = require("./drawEvaluationBar");
+const {
+  getPieceBorderColor,
+  getPieceColor,
+  getPieceType,
+  isPieceDark,
+} = require("./themes");
 
 function drawAxisLabelsSvg(
   svg,
@@ -592,7 +598,9 @@ function drawPieceSvg(
   y = Math.round(y);
 
   const hasBorder = theme.vars["piece-border-width"] > 0;
-  const borderColor = theme.colors[`player${piece.color}border`];
+  const type = getPieceType(piece);
+  const fillColor = getPieceColor(theme, piece.color, type);
+  const borderColor = getPieceBorderColor(theme, piece.color, type);
 
   drawPieceShapeSvg(
     svg,
@@ -602,11 +610,7 @@ function drawPieceSvg(
     isImmovable,
     { pieceSize, pieceRadius, pieceSpacing, immovableSize, wallSize },
     {
-      fill: theme.colors[
-        `player${piece.color}${
-          piece.isCapstone || piece.isStanding ? "special" : "flat"
-        }`
-      ],
+      fill: fillColor,
       stroke: hasBorder ? borderColor : undefined,
       strokeWidth: hasBorder ? strokeWidth : undefined,
     },
@@ -623,11 +627,7 @@ function drawPieceSvg(
     const colors = {
       primary: theme.colors.primary,
       border: borderColor,
-      fill: theme.colors[
-        `player${piece.color}${
-          piece.isCapstone || piece.isStanding ? "special" : "flat"
-        }`
-      ],
+      fill: fillColor,
     };
     ring[piece.isStanding ? "wall" : "piece"].layers.forEach(
       ({ color, inset, radius }) =>
@@ -661,11 +661,7 @@ function drawPieceSvg(
         : false;
       textFill = isTextLight ? theme.colors.textLight : theme.colors.textDark;
     } else {
-      const darknessKey =
-        piece.isCapstone || piece.isStanding
-          ? `player${piece.color}SpecialDark`
-          : `player${piece.color}FlatDark`;
-      textFill = theme[darknessKey]
+      textFill = isPieceDark(theme, piece.color, type)
         ? theme.colors.textLight
         : theme.colors.textDark;
     }
@@ -827,11 +823,13 @@ function drawUnplayedPiecesSvg(svg, options, board, theme, dims) {
 
     const hasBorder = theme.vars["piece-border-width"] > 0;
     allPiecesToDraw.forEach(({ piece, cx, cy }) => {
-      const borderColor = theme.colors[`player${piece.color}border`];
+      const type = getPieceType(piece);
+      const fill = getPieceColor(theme, piece.color, type);
+      const borderColor = getPieceBorderColor(theme, piece.color, type);
       if (piece.isCapstone) {
         svg.openGroup({ filter: pieceShadowId });
         svg.circle(cx, cy, pieceSize / 2, {
-          fill: theme.colors[`player${piece.color}special`],
+          fill,
           stroke: hasBorder ? borderColor : undefined,
           strokeWidth: hasBorder ? strokeWidth : undefined,
         });
@@ -847,7 +845,7 @@ function drawUnplayedPiecesSvg(svg, options, board, theme, dims) {
             pieceRadius,
           ),
           {
-            fill: theme.colors[`player${piece.color}flat`],
+            fill,
             stroke: hasBorder ? borderColor : undefined,
             strokeWidth: hasBorder ? strokeWidth : undefined,
           },

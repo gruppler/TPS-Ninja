@@ -9,6 +9,7 @@ const {
   groupPlacementsByCoord,
   prepareAnalysisData,
 } = require("./drawAnalysis");
+const { getPieceBorderColor, getPieceColor } = require("./themes");
 
 function drawAnalysisSvg(
   svg,
@@ -63,8 +64,10 @@ function drawAnalysisSvg(
       if (p.move.ply.specialPiece === "C") {
         const r = Math.round(squareSize * 0.17 * visualScale);
         svg.circle(cx, cy, r, {
-          fill: theme.colors[`player${plyColor}special`],
-          stroke: hasBorder ? borderColor : undefined,
+          fill: getPieceColor(theme, plyColor, "cap"),
+          stroke: hasBorder
+            ? getPieceBorderColor(theme, plyColor, "cap")
+            : undefined,
           strokeWidth: hasBorder ? ghostStrokeScaled : undefined,
           opacity: p.strength,
         });
@@ -80,7 +83,7 @@ function drawAnalysisSvg(
         svg.path(
           svg.roundRectPath(Math.round(-w / 2), Math.round(-h / 2), w, h, wallRx),
           {
-            fill: theme.colors[`player${plyColor}special`],
+            fill: getPieceColor(theme, plyColor, "wall"),
             stroke: hasBorder ? borderColor : undefined,
             strokeWidth: hasBorder ? ghostStrokeScaled : undefined,
           }
