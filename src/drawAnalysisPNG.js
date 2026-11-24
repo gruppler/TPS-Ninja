@@ -95,7 +95,7 @@ export function drawAnalysis(
         );
         ctx.fill();
         if (ghostStrokeScaled > 0) {
-          ctx.strokeStyle = theme.colors[`player${plyColor}border`];
+          ctx.strokeStyle = getPieceBorderColor(theme, plyColor, "wall");
           ctx.lineWidth = ghostStrokeScaled;
           ctx.stroke();
         }
@@ -115,7 +115,7 @@ export function drawAnalysis(
         );
         ctx.fill();
         if (ghostStrokeScaled > 0) {
-          ctx.strokeStyle = theme.colors[`player${plyColor}border`];
+          ctx.strokeStyle = getPieceBorderColor(theme, plyColor, "flat");
           ctx.lineWidth = ghostStrokeScaled;
           ctx.stroke();
         }
@@ -163,7 +163,7 @@ export function drawAnalysis(
     const plyColor = board.player;
 
     const arrowColor = getPlayerFlatOpaqueColor(theme, plyColor);
-    const borderColor = theme.colors[`player${plyColor}border`];
+    const borderColor = getPieceBorderColor(theme, plyColor, "flat");
     const textColor = theme[`player${plyColor}FlatDark`]
       ? theme.colors.textLight
       : theme.colors.textDark;
