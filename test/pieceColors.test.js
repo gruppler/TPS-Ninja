@@ -89,6 +89,81 @@ test("a theme's wall and capstone border colours are the ones read", () => {
   }
 });
 
+test("a wall colour alone, or a capstone border colour alone, leaves the other to its fallback", () => {
+  const wallOnly = classic();
+  const capBorderOnly = classic();
+  for (const player of [1, 2]) {
+    wallOnly.colors[`player${player}wall`] = c(player, "wall");
+    capBorderOnly.colors[`player${player}capborder`] = c(player, "capborder");
+  }
+  for (const player of [1, 2]) {
+    const color = (key) => wallOnly.colors[`player${player}${key}`];
+    assert.equal(getPieceColor(wallOnly, player, "wall"), c(player, "wall"));
+    assert.equal(getPieceColor(wallOnly, player, "cap"), color("special"));
+    assert.equal(getPieceBorderColor(wallOnly, player, "cap"), color("border"));
+    assert.equal(
+      getPieceColor(capBorderOnly, player, "wall"),
+      color("special"),
+    );
+    assert.equal(
+      getPieceBorderColor(capBorderOnly, player, "cap"),
+      c(player, "capborder"),
+    );
+    assert.equal(
+      getPieceBorderColor(capBorderOnly, player, "wall"),
+      color("border"),
+    );
+  }
+
+  // Drawn: walls in their colour, capstones bordered as the flats
+  const options = { tps: PIECES, unplayedPieces: false };
+  let out = svg(wallOnly, options);
+  for (const player of [1, 2]) {
+    const color = (key) => wallOnly.colors[`player${player}${key}`];
+    assert.equal(filled(out, c(player, "wall")).length, 1);
+    const caps = filled(out, color("special"));
+    assert.equal(caps.length, 1, `player ${player}'s capstone`);
+    assert.equal(caps[0].stroke, color("border"));
+  }
+  // Drawn: walls in the capstone colour, capstones in their own border
+  out = svg(capBorderOnly, options);
+  for (const player of [1, 2]) {
+    const color = (key) => capBorderOnly.colors[`player${player}${key}`];
+    const strokes = filled(out, color("special")).map((s) => s.stroke);
+    assert.deepEqual(
+      strokes.sort(),
+      [c(player, "capborder"), color("border")].sort(),
+      `player ${player}'s wall and capstone`,
+    );
+  }
+});
+
+test("reading and drawing a theme writes no wall or capstone border colour into it", () => {
+  const keys = (theme) => Object.keys(theme.colors).sort();
+  const options = { tps: PIECES, ply: "c6>", hlPieces: true };
+
+  // A theme object, read and drawn as it is
+  const theme = classic();
+  const before = keys(theme);
+  computeThemeBooleans(theme);
+  TPStoSVGString({ ...options, theme });
+  TPStoCanvas({ ...options, theme });
+  assert.deepEqual(keys(theme), before);
+
+  // The built-in themes, drawn by name
+  const builtIn = themes.find((t) => t.id === "classic");
+  const builtInBefore = keys(builtIn);
+  TPStoSVGString({ ...options, theme: "classic" });
+  TPStoCanvas({ ...options, theme: "classic" });
+  assert.deepEqual(keys(builtIn), builtInBefore);
+  for (const t of themes) {
+    for (const player of [1, 2]) {
+      assert.equal(t.colors[`player${player}wall`], undefined, t.id);
+      assert.equal(t.colors[`player${player}capborder`], undefined, t.id);
+    }
+  }
+});
+
 test("WallDark follows the wall colour, or the special colour without one", () => {
   const dark = "#101010";
   const light = "#f0f0f0";
