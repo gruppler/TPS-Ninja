@@ -6,6 +6,12 @@ import {
 } from "./drawUtils.js";
 import { isDark, compositeColors } from "./colors.js";
 import { drawEvaluationBarCanvas } from "./drawEvaluationBar.js";
+import {
+  getPieceBorderColor,
+  getPieceColor,
+  getPieceType,
+  isPieceDark,
+} from "./themes.js";
 
 export function drawAxisLabels(
   ctx,
@@ -347,12 +353,9 @@ export function createSquareDrawer(
 
     y = Math.round(y);
 
-    ctx.fillStyle =
-      theme.colors[
-        `player${piece.color}${
-          piece.isCapstone || piece.isStanding ? "special" : "flat"
-        }`
-      ];
+    const type = getPieceType(piece);
+    const borderColor = getPieceBorderColor(theme, piece.color, type);
+    ctx.fillStyle = getPieceColor(theme, piece.color, type);
     // A ringed piece takes the ring's outer corners
     const isRinged = piece.square && !isImmovable && hlPieces.includes(piece);
     const radius = isRinged
@@ -370,7 +373,7 @@ export function createSquareDrawer(
 
     // Stroke
     if (theme.vars["piece-border-width"] > 0) {
-      ctx.strokeStyle = theme.colors[`player${piece.color}border`];
+      ctx.strokeStyle = borderColor;
       ctx.lineWidth = strokeWidth;
       ctx.stroke();
     }
@@ -378,7 +381,7 @@ export function createSquareDrawer(
     // For walls, re-draw the shape for stroke since we restored context
     if (piece.isStanding && theme.vars["piece-border-width"] > 0) {
       tracePiece(piece, y, false, 0, radius);
-      ctx.strokeStyle = theme.colors[`player${piece.color}border`];
+      ctx.strokeStyle = borderColor;
       ctx.lineWidth = strokeWidth;
       ctx.stroke();
     }
@@ -387,7 +390,7 @@ export function createSquareDrawer(
     if (isRinged) {
       const colors = {
         primary: theme.colors.primary,
-        border: theme.colors[`player${piece.color}border`],
+        border: borderColor,
         fill: ctx.fillStyle,
       };
       ring[piece.isStanding ? "wall" : "piece"].layers.forEach(
@@ -416,11 +419,7 @@ export function createSquareDrawer(
           ? theme.colors.textLight
           : theme.colors.textDark;
       } else {
-        const darknessKey =
-          piece.isCapstone || piece.isStanding
-            ? `player${piece.color}SpecialDark`
-            : `player${piece.color}FlatDark`;
-        ctx.fillStyle = theme[darknessKey]
+        ctx.fillStyle = isPieceDark(theme, piece.color, type)
           ? theme.colors.textLight
           : theme.colors.textDark;
       }
@@ -697,12 +696,13 @@ export function drawUnplayedPieces(
     allPiecesToDraw.forEach(({ piece, xPixel }) => {
       ctx.save();
       ctx.translate(xPixel, panelCenterY);
+      const type = getPieceType(piece);
       if (piece.isCapstone) {
-        ctx.fillStyle = theme.colors[`player${piece.color}special`];
+        ctx.fillStyle = getPieceColor(theme, piece.color, type);
         ctx.beginPath();
         ctx.arc(0, 0, pieceSize / 2, 0, 2 * Math.PI);
       } else {
-        ctx.fillStyle = theme.colors[`player${piece.color}flat`];
+        ctx.fillStyle = getPieceColor(theme, piece.color, type);
         ctx.beginPath();
         roundRect(
           ctx,
@@ -720,7 +720,7 @@ export function drawUnplayedPieces(
       ctx.fill();
       ctx.restore();
       if (theme.vars["piece-border-width"] > 0) {
-        ctx.strokeStyle = theme.colors[`player${piece.color}border`];
+        ctx.strokeStyle = getPieceBorderColor(theme, piece.color, type);
         ctx.lineWidth = strokeWidth;
         ctx.stroke();
       }

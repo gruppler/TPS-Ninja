@@ -10,6 +10,7 @@ import {
   groupPlacementsByCoord,
   prepareAnalysisData,
 } from "./drawAnalysis.js";
+import { getPieceBorderColor, getPieceColor } from "./themes.js";
 
 export function drawAnalysis(
   ctx,
@@ -65,13 +66,13 @@ export function drawAnalysis(
       if (p.move.ply.specialPiece === "C") {
         // Capstone — match HTML: r = 0.17 * scale (in square units)
         const r = Math.round(squareSize * 0.17 * visualScale);
-        ctx.fillStyle = theme.colors[`player${plyColor}special`];
+        ctx.fillStyle = getPieceColor(theme, plyColor, "cap");
         ctx.beginPath();
         ctx.arc(cx, cy, r, 0, 2 * Math.PI);
         ctx.closePath();
         ctx.fill();
         if (ghostStrokeScaled > 0) {
-          ctx.strokeStyle = theme.colors[`player${plyColor}border`];
+          ctx.strokeStyle = getPieceBorderColor(theme, plyColor, "cap");
           ctx.lineWidth = ghostStrokeScaled;
           ctx.stroke();
         }
@@ -80,7 +81,7 @@ export function drawAnalysis(
         const w = Math.round(squareSize * 0.1 * visualScale);
         const h = Math.round(squareSize * 0.35 * visualScale);
         const wallRx = Math.round(w * 0.15);
-        ctx.fillStyle = theme.colors[`player${plyColor}special`];
+        ctx.fillStyle = getPieceColor(theme, plyColor, "wall");
         ctx.save();
         ctx.translate(cx, cy);
         ctx.rotate(((plyColor === 1 ? -45 : 45) * Math.PI) / 180);
