@@ -59,7 +59,7 @@ function drawAnalysisSvg(
             : 1
           : board.player;
 
-      const borderColor = theme.colors[`player${plyColor}border`];
+      const borderColor = getPieceBorderColor(theme, plyColor, "flat");
 
       if (p.move.ply.specialPiece === "C") {
         const r = Math.round(squareSize * 0.17 * visualScale);
@@ -84,7 +84,9 @@ function drawAnalysisSvg(
           svg.roundRectPath(Math.round(-w / 2), Math.round(-h / 2), w, h, wallRx),
           {
             fill: getPieceColor(theme, plyColor, "wall"),
-            stroke: hasBorder ? borderColor : undefined,
+            stroke: hasBorder
+              ? getPieceBorderColor(theme, plyColor, "wall")
+              : undefined,
             strokeWidth: hasBorder ? ghostStrokeScaled : undefined,
           }
         );
@@ -137,7 +139,7 @@ function drawAnalysisSvg(
     const plyColor = board.player;
 
     const arrowColor = getPlayerFlatOpaqueColor(theme, plyColor);
-    const borderColor = theme.colors[`player${plyColor}border`];
+    const borderColor = getPieceBorderColor(theme, plyColor, "flat");
     const textColor = theme[`player${plyColor}FlatDark`]
       ? theme.colors.textLight
       : theme.colors.textDark;
