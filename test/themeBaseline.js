@@ -1,25 +1,62 @@
-// Renders of a position with flats, walls, capstones, stacks, the last ply's
-// rings, centred stack counts, analysis suggestions of each piece type and the
-// unplayed pieces in both layouts, in every built-in theme and a custom one,
-// hashed. themeBaseline.json holds the hashes as they were before themes had
-// wall and capstone border colours: a theme without them must still draw
-// exactly as it did.
+// Hashed renders of positions with flats, walls, capstones, stacks topped by
+// each (with centred stack counts), the last ply's rings on a wall and on a
+// capstone, analysis suggestions of each piece type and the unplayed pieces in
+// both layouts, in every built-in theme and two custom ones (one with
+// see-through capstone and border colours), in PNG and SVG.
 //
-// Run this file (node test/themeBaseline.js) to write themeBaseline.json from
-// the current source, only at a commit whose output is the reference.
+// themeBaseline.json is an "as before this change" reference: its hashes were
+// made from the source at the commit it names, before themes had wall and
+// capstone border colours, so that a theme without them can be shown to draw
+// exactly as it did. Regenerating it (node test/themeBaseline.js) replaces that
+// reference with the output of the source it is run from; do it only from a
+// checkout of that commit (with this file copied in), or knowingly.
+//
+// The hashes hold only where they were made: PNG bytes depend on the canvas
+// and cairo build and on the font "sans" resolves to, and SVG text is measured
+// through canvas. The fixture records a canary, the hashes of one simple
+// render, and what it was made with; where the canary differs, the comparison
+// is skipped, not failed. themeFallback.test.js proves the fallbacks anywhere.
 const { createHash } = require("node:crypto");
+const { execFileSync } = require("node:child_process");
 const { writeFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { TPStoCanvas, TPStoSVGString } = require("../src");
 const { themes } = require("../src/themes");
 
-const POSITION = {
-  tps: "x6/x2,2,x,1S,x/x2,12,x3/x2,2121S,x2,1C/x,1,x,2C,x2/2S,x5 1 10",
-  ply: "3c3+12",
-  hlPieces: true,
-  centerStackCounts: true,
-  suggestions: ["Cb1", "Sc1", "d1", "Se2"],
-};
+// The commit whose source made themeBaseline.json's hashes
+const REFERENCE_COMMIT = "bd996b4";
+
+const POSITIONS = [
+  [
+    "walls",
+    {
+      tps: "x6/x2,2,x,1S,x/x2,12,x3/x2,2121S,x2,1C/x,1,x,2C,x2/2S,x5 1 10",
+      ply: "3c3+12",
+      hlPieces: true,
+      centerStackCounts: true,
+      suggestions: ["Cb1", "Sc1", "d1", "Se2"],
+    },
+  ],
+  [
+    "capstones",
+    {
+      // A capstone moving on top of three pieces, ringed, over a count
+      tps: "x6/x2,2S,x3/x6/x2,1121C,x3/x,2,x,2C,x2/1,x5 1 10",
+      ply: "3c3>",
+      hlPieces: true,
+      centerStackCounts: true,
+      suggestions: ["Cf6", "Sa6", "b6"],
+    },
+  ],
+  [
+    "suggestions",
+    {
+      // Player 1's suggestions, the others being player 2's
+      tps: "x6/x6/x6/x6/x6/1,2,x4 1 2",
+      suggestions: ["Cc3", "Sd3", "e3"],
+    },
+  ],
+];
 
 // A custom theme, with colours of its own for every piece
 const CUSTOM = {
@@ -49,12 +86,24 @@ const CUSTOM = {
   },
 };
 
-// Each theme as a JSON string, so that rendering doesn't mark the built-in
-// theme objects themselves
+// The custom theme with see-through capstone and border colours
+const TRANSLUCENT = {
+  ...CUSTOM,
+  id: "translucent",
+  colors: {
+    ...CUSTOM.colors,
+    player1special: "#fff8e199",
+    player1border: "#e65100aa",
+    player2special: "#0d47a1cc",
+    player2border: "#00005180",
+  },
+};
+
 const THEMES = [
   ...themes.map((theme) => [theme.id, theme]),
   ["custom", CUSTOM],
-].map(([id, theme]) => [id, JSON.stringify(theme)]);
+  ["translucent", TRANSLUCENT],
+];
 
 const LAYOUTS = [
   ["horizontal", {}],
@@ -63,35 +112,89 @@ const LAYOUTS = [
 
 const hash = (data) => createHash("sha256").update(data).digest("hex");
 
-const renderSVG = (theme, extra = {}) =>
-  TPStoSVGString({ ...POSITION, theme, ...extra });
+// Each theme is passed as a JSON string, so that rendering doesn't mark the
+// built-in theme objects themselves
+const renderSVG = (theme, options) =>
+  TPStoSVGString({ ...options, theme: JSON.stringify(theme) });
 
-const renderPNG = (theme, extra = {}) =>
-  TPStoCanvas({ ...POSITION, theme, ...extra }).toBuffer("image/png");
+const renderPNG = (theme, options) =>
+  TPStoCanvas({ ...options, theme: JSON.stringify(theme) }).toBuffer(
+    "image/png",
+  );
 
-function hashes() {
-  const result = {};
+// Every case: [key, theme, options]
+function cases() {
+  const result = [];
   for (const [id, theme] of THEMES) {
-    for (const [layout, extra] of LAYOUTS) {
-      result[`${id} ${layout} svg`] = hash(renderSVG(theme, extra));
-      result[`${id} ${layout} png`] = hash(renderPNG(theme, extra));
+    for (const [name, position] of POSITIONS) {
+      for (const [layout, extra] of LAYOUTS) {
+        const options = { ...position, ...extra };
+        result.push([`${id} ${name} ${layout}`, theme, options]);
+      }
     }
   }
   return result;
 }
 
+function hashes() {
+  const result = {};
+  for (const [key, theme, options] of cases()) {
+    result[`${key} svg`] = hash(renderSVG(theme, options));
+    result[`${key} png`] = hash(renderPNG(theme, options));
+  }
+  return result;
+}
+
+// One simple render with text, untouched by piece colours, whose hashes tell
+// whether this machine draws as the one that made the fixture
+function canary() {
+  const theme = themes.find((t) => t.id === "classic");
+  const options = { tps: "x3/x3/x3 1 1" };
+  return {
+    svg: hash(renderSVG(theme, options)),
+    png: hash(renderPNG(theme, options)),
+  };
+}
+
+// What this machine renders with
+function environment() {
+  let font = null;
+  try {
+    font = execFileSync("fc-match", ["sans"], { encoding: "utf8" }).trim();
+  } catch (error) {
+    // fontconfig's fc-match isn't everywhere
+  }
+  return {
+    canvas: require("canvas/package.json").version,
+    node: process.version,
+    font,
+  };
+}
+
 module.exports = {
-  POSITION,
+  REFERENCE_COMMIT,
+  POSITIONS,
   CUSTOM,
+  TRANSLUCENT,
   THEMES,
   LAYOUTS,
   renderSVG,
   renderPNG,
+  cases,
   hashes,
+  canary,
+  environment,
 };
 
 if (require.main === module) {
   const file = join(__dirname, "themeBaseline.json");
-  writeFileSync(file, JSON.stringify(hashes(), null, 2) + "\n");
+  const fixture = {
+    reference: `As before this change: made from the source at commit ${REFERENCE_COMMIT}. Regenerating replaces this reference.`,
+    commit: REFERENCE_COMMIT,
+    madeWith: environment(),
+    canary: canary(),
+    hashes: hashes(),
+  };
+  writeFileSync(file, JSON.stringify(fixture, null, 2) + "\n");
   console.log(`Wrote ${file}`);
 }
