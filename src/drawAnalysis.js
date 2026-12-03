@@ -220,6 +220,12 @@ function computeArrowGeometry(
     }
   }
 
+  // A line that would begin past the arrowhead's base begins at it
+  if ((baseX - x1) * ndx + (baseY - y1) * ndy < 0) {
+    x1 = baseX;
+    y1 = baseY;
+  }
+
   const lx = baseX + px * headHalf;
   const ly = baseY + py * headHalf;
   const rx = baseX - px * headHalf;

@@ -164,32 +164,17 @@ function drawAnalysisSvg(
       });
     }
 
-    // Arrowhead and markers
-    svg.polygon(
-      [[finalTipX, finalTipY], [lx, ly], [rx, ry]],
-      {
-        fill: arrowColor,
-        stroke: hasArrowBorder ? borderColor : undefined,
-        strokeWidth: hasArrowBorder ? borderWidth : undefined,
-      }
-    );
-
     const drops = computeArrowDrops(
       geometry,
       layoutParams,
       squareSize,
       getStackHeight
     );
-    if (drops) {
-      const {
-        dropR,
-        dropFontSize,
-        pickupTriangle,
-        pickupLabel,
-        intermediateDrops,
-        finalDropLabel,
-      } = drops;
 
+    // The pickup triangle under the arrowhead, which covers its tip where a
+    // short arrow's reaches that far
+    if (drops) {
+      const { pickupTriangle } = drops;
       svg.polygon(
         [
           [pickupTriangle.tipX, pickupTriangle.tipY],
@@ -202,6 +187,26 @@ function drawAnalysisSvg(
           strokeWidth: hasArrowBorder ? borderWidth : undefined,
         }
       );
+    }
+
+    // Arrowhead and markers
+    svg.polygon(
+      [[finalTipX, finalTipY], [lx, ly], [rx, ry]],
+      {
+        fill: arrowColor,
+        stroke: hasArrowBorder ? borderColor : undefined,
+        strokeWidth: hasArrowBorder ? borderWidth : undefined,
+      }
+    );
+
+    if (drops) {
+      const {
+        dropR,
+        dropFontSize,
+        pickupLabel,
+        intermediateDrops,
+        finalDropLabel,
+      } = drops;
 
       if (pickupLabel) {
         textItems.push({
@@ -236,12 +241,18 @@ function drawAnalysisSvg(
       }
     }
 
-    // Core line on top of arrow shapes to cover marker/head borders
-    svg.line(x1, y1, baseX, baseY, {
-      stroke: arrowColor,
-      strokeWidth: coreLineWidth,
-      lineCap: "round",
-    });
+    // Core line on top of arrow shapes to cover marker/head borders (a line
+    // with no length, on a short arrow, is the dot its round ends make, which
+    // clears the arrowhead's border from behind the count)
+    if (x1 === baseX && y1 === baseY) {
+      svg.circle(baseX, baseY, coreLineWidth / 2, { fill: arrowColor });
+    } else {
+      svg.line(x1, y1, baseX, baseY, {
+        stroke: arrowColor,
+        strokeWidth: coreLineWidth,
+        lineCap: "round",
+      });
+    }
 
     textItems.forEach((item) => {
       svg.text(item.x, item.y, item.text, {
