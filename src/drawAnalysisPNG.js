@@ -198,6 +198,26 @@ export function drawAnalysis(
       octx.lineJoin = "round";
     }
 
+    const drops = computeArrowDrops(
+      geometry,
+      layoutParams,
+      squareSize,
+      getStackHeight
+    );
+
+    // Draw the pickup triangle under the arrowhead, which covers its tip
+    // where a short arrow's reaches that far
+    if (drops) {
+      const { pickupTriangle } = drops;
+      octx.beginPath();
+      octx.moveTo(pickupTriangle.tipX, pickupTriangle.tipY);
+      octx.lineTo(pickupTriangle.lx, pickupTriangle.ly);
+      octx.lineTo(pickupTriangle.rx, pickupTriangle.ry);
+      octx.closePath();
+      octx.fill();
+      if (hasArrowBorder) octx.stroke();
+    }
+
     // Draw arrowhead
     octx.beginPath();
     octx.moveTo(finalTipX, finalTipY);
@@ -207,29 +227,14 @@ export function drawAnalysis(
     octx.fill();
     if (hasArrowBorder) octx.stroke();
 
-    const drops = computeArrowDrops(
-      geometry,
-      layoutParams,
-      squareSize,
-      getStackHeight
-    );
     if (drops) {
       const {
         dropR,
         dropFontSize,
-        pickupTriangle,
         pickupLabel,
         intermediateDrops,
         finalDropLabel,
       } = drops;
-
-      octx.beginPath();
-      octx.moveTo(pickupTriangle.tipX, pickupTriangle.tipY);
-      octx.lineTo(pickupTriangle.lx, pickupTriangle.ly);
-      octx.lineTo(pickupTriangle.rx, pickupTriangle.ry);
-      octx.closePath();
-      octx.fill();
-      if (hasArrowBorder) octx.stroke();
 
       if (pickupLabel) {
         textItems.push({
@@ -265,13 +270,22 @@ export function drawAnalysis(
     }
 
     // Draw core line over arrowhead/markers to cover their borders
-    octx.strokeStyle = arrowColor;
-    octx.lineWidth = coreLineWidth;
-    octx.lineCap = "round";
-    octx.beginPath();
-    octx.moveTo(x1, y1);
-    octx.lineTo(baseX, baseY);
-    octx.stroke();
+    // (a line with no length, on a short arrow, is the dot its round ends
+    // make, which clears the arrowhead's border from behind the count)
+    if (x1 === baseX && y1 === baseY) {
+      octx.fillStyle = arrowColor;
+      octx.beginPath();
+      octx.arc(baseX, baseY, coreLineWidth / 2, 0, 2 * Math.PI);
+      octx.fill();
+    } else {
+      octx.strokeStyle = arrowColor;
+      octx.lineWidth = coreLineWidth;
+      octx.lineCap = "round";
+      octx.beginPath();
+      octx.moveTo(x1, y1);
+      octx.lineTo(baseX, baseY);
+      octx.stroke();
+    }
 
     textItems.forEach((item) => {
       octx.fillStyle = textColor;
