@@ -4,7 +4,7 @@ import { Ply } from "./Ply.js";
 import isArray from "lodash-es/isArray.js";
 import isString from "lodash-es/isString.js";
 import last from "lodash-es/last.js";
-import { pieceSizes, textSizes } from "./drawUtils.js";
+import { pieceSizes, textSizes, getPieceStrokeWidth } from "./drawUtils.js";
 import { sanitizeOptions } from "./options.js";
 import { parseTheme } from "./parseTheme.js";
 import { SvgBuilder } from "./SvgBuilder.js";
@@ -94,8 +94,9 @@ export const TPStoSVGString = function (options = {}) {
     W: [0, (squareSize - roadSize) / 2],
   };
 
-  const strokeWidth = Math.round(
-    theme.vars["piece-border-width"] * squareSize * 0.013,
+  const strokeWidth = getPieceStrokeWidth(
+    theme.vars["piece-border-width"],
+    squareSize,
   );
   const shadowOffset = strokeWidth / 2 + Math.round(squareSize * 0.02);
   const shadowBlur = strokeWidth + Math.round(squareSize * 0.03);

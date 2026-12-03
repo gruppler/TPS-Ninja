@@ -3,7 +3,12 @@ import { Board } from "./Board.js";
 import { Ply } from "./Ply.js";
 import isArray from "lodash-es/isArray.js";
 import last from "lodash-es/last.js";
-import { pieceSizes, textSizes, computeCanvasDimensions } from "./drawUtils.js";
+import {
+  pieceSizes,
+  textSizes,
+  computeCanvasDimensions,
+  getPieceStrokeWidth,
+} from "./drawUtils.js";
 import { sanitizeOptions } from "./options.js";
 import { parseTheme } from "./parseTheme.js";
 import { drawHeader } from "./drawHeader.js";
@@ -86,8 +91,9 @@ export const TPStoCanvas = function (options = {}) {
     W: [0, (squareSize - roadSize) / 2],
   };
 
-  const strokeWidth = Math.round(
-    theme.vars["piece-border-width"] * squareSize * 0.013,
+  const strokeWidth = getPieceStrokeWidth(
+    theme.vars["piece-border-width"],
+    squareSize,
   );
   const shadowOffset = strokeWidth / 2 + Math.round(squareSize * 0.02);
   const shadowBlur = strokeWidth + Math.round(squareSize * 0.03);

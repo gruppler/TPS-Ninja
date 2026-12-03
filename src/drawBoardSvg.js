@@ -596,7 +596,12 @@ function drawPieceSvg(
   const hasBorder = theme.vars["piece-border-width"] > 0;
   const type = getPieceType(piece);
   const fillColor = getPieceColor(theme, piece.color, type);
-  const borderColor = getPieceBorderColor(theme, piece.color, type);
+  // A ringed piece's border is the ring's colour, and its path takes the
+  // ring's outer corners
+  const isRinged = ring && piece.square && !isImmovable;
+  const borderColor = isRinged
+    ? theme.colors.primary
+    : getPieceBorderColor(theme, piece.color, type);
 
   drawPieceShapeSvg(
     svg,
@@ -612,19 +617,14 @@ function drawPieceSvg(
     },
     pieceShadowId,
     0,
-    // A ringed piece takes the ring's outer corners
-    ring && piece.square && !isImmovable
+    isRinged
       ? ring[piece.isStanding ? "wall" : "piece"].pathRadius
       : pieceRadius,
   );
 
-  // Ring, over the piece at its edge, with the border inside it
-  if (ring && piece.square && !isImmovable) {
-    const colors = {
-      primary: theme.colors.primary,
-      border: borderColor,
-      fill: fillColor,
-    };
+  // Ring, over the piece where its border is, with the fill inside it
+  if (isRinged) {
+    const colors = { primary: theme.colors.primary, fill: fillColor };
     ring[piece.isStanding ? "wall" : "piece"].layers.forEach(
       ({ color, inset, radius }) =>
         drawPieceShapeSvg(
