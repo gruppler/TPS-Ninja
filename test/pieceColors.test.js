@@ -225,15 +225,15 @@ for (const verticalLayout of [false, true]) {
   });
 }
 
-// The ring on the last ply's piece: the primary colour, the piece's border
-// inside it, then its fill
+// The ring on the last ply's piece: its border, stroked in the primary
+// colour instead of its own, the ring over it and the fill inside the ring
 const ringLayers = (out, theme) => {
   const all = shapes(out);
   const i = all.findIndex((s) => s.fill === theme.colors.primary && !s.stroke);
-  return all.slice(i, i + 3).map((s) => s.fill);
+  return [all[i - 1].stroke, ...all.slice(i, i + 2).map((s) => s.fill)];
 };
 
-test("SVG: the ring on a capstone has the capstone border inside it", () => {
+test("SVG: the ring on a capstone replaces its border, inside it the capstone colour", () => {
   const theme = distinct();
   const out = svg(theme, {
     tps: "x6/x6/x6/x6/x6/1,2,x4 1 2",
@@ -243,12 +243,12 @@ test("SVG: the ring on a capstone has the capstone border inside it", () => {
   });
   assert.deepEqual(ringLayers(out, theme), [
     theme.colors.primary,
-    c(1, "capborder"),
+    theme.colors.primary,
     c(1, "special"),
   ]);
 });
 
-test("SVG: the ring on a wall has the border inside it and the wall colour", () => {
+test("SVG: the ring on a wall replaces its border, inside it the wall colour", () => {
   const theme = distinct();
   const out = svg(theme, {
     tps: "x6/x6/x6/x6/x6/1,2,x4 1 2",
@@ -258,7 +258,7 @@ test("SVG: the ring on a wall has the border inside it and the wall colour", () 
   });
   assert.deepEqual(ringLayers(out, theme), [
     theme.colors.primary,
-    c(1, "border"),
+    theme.colors.primary,
     c(1, "wall"),
   ]);
 });

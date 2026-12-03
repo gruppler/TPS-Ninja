@@ -354,10 +354,13 @@ function createSquareDrawer(
     y = Math.round(y);
 
     const type = getPieceType(piece);
-    const borderColor = getPieceBorderColor(theme, piece.color, type);
-    ctx.fillStyle = getPieceColor(theme, piece.color, type);
-    // A ringed piece takes the ring's outer corners
+    // A ringed piece's border is the ring's colour, and its path takes the
+    // ring's outer corners
     const isRinged = piece.square && !isImmovable && hlPieces.includes(piece);
+    const borderColor = isRinged
+      ? theme.colors.primary
+      : getPieceBorderColor(theme, piece.color, type);
+    ctx.fillStyle = getPieceColor(theme, piece.color, type);
     const radius = isRinged
       ? ring[piece.isStanding ? "wall" : "piece"].pathRadius
       : pieceRadius;
@@ -386,13 +389,9 @@ function createSquareDrawer(
       ctx.stroke();
     }
 
-    // Ring, over the piece at its edge, with the border inside it
+    // Ring, over the piece where its border is, with the fill inside it
     if (isRinged) {
-      const colors = {
-        primary: theme.colors.primary,
-        border: borderColor,
-        fill: ctx.fillStyle,
-      };
+      const colors = { primary: theme.colors.primary, fill: ctx.fillStyle };
       ring[piece.isStanding ? "wall" : "piece"].layers.forEach(
         ({ color, inset, radius }) => {
           tracePiece(piece, y, false, inset, radius);

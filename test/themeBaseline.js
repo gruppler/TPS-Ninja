@@ -11,6 +11,12 @@
 // reference with the output of the source it is run from; do it only from a
 // checkout of that commit (with this file copied in), or knowingly.
 //
+// The walls and capstones cases ring the last ply's pieces (hlPieces). Their
+// hashes alone were made again, from the source of the commit that made the
+// ring the piece's border in the primary colour, after showing that with
+// hlPieces off all of them still draw exactly as at the reference commit. The
+// suggestions cases are still the reference commit's.
+//
 // The hashes hold only where they were made: PNG bytes depend on the canvas
 // and cairo build and on the font "sans" resolves to, and SVG text is measured
 // through canvas. The fixture records a canary, the hashes of one simple

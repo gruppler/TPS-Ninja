@@ -20,8 +20,9 @@ function computeCanvasDimensions(pieceSize, board, options, theme) {
   const squareSize = pieceSize * 2;
   const roadSize = Math.round(squareSize * 0.3333);
 
-  const strokeWidth = Math.round(
-    theme.vars["piece-border-width"] * squareSize * 0.013,
+  const strokeWidth = getPieceStrokeWidth(
+    theme.vars["piece-border-width"],
+    squareSize,
   );
 
   const fontSize = (squareSize * textSizes[options.textSize] * board.size) / 5;
@@ -107,53 +108,35 @@ function getStackOffset(piece, board, pieceSpacing) {
   return { y: Math.round(y), isImmovable };
 }
 
-// How thick the ring on each of the last ply's pieces is, in every theme
-function getPieceOutlineWidth(squareSize) {
-  return Math.max(2, Math.round(squareSize * 0.025));
+// How wide a piece's border is drawn, for the theme's piece-border-width
+function getPieceStrokeWidth(borderWidth, squareSize) {
+  return Math.round(borderWidth * squareSize * 0.013);
 }
 
-// The ring on a piece of the last ply, drawn over the piece at its outer
-// edge, as layers filled in the piece's shape, each inset from the shape's
-// path (where its border is stroked) and with its own corner radius. Inside
-// the ring, the border goes on to meet the fill: what's left of it, and at
-// least one unit of it, the unit the theme's piece-border-width counts in.
-// The fill is redrawn last with the corners an unringed piece has, and the
-// layers outside it have corners concentric with it. A standing stone keeps
-// a third of its width unringed.
+// The ring on a piece of the last ply: the piece's border, in the primary
+// colour instead of the border's. It is as wide as the border and lies where
+// the border is drawn; a theme without a border gets one as wide as the
+// thinnest border (a piece-border-width of 1, and at least 1px), inside the
+// piece's edge. It is drawn over the piece as layers filled in the piece's
+// shape, each inset from the shape's path (where its border is stroked) and
+// with its own corner radius: the ring, then the fill inside it, with the
+// corners an unringed piece's fill has, the ring's concentric with them. A
+// standing stone keeps a third of its width unringed.
 function getPieceRing(squareSize, strokeWidth, pieceRadius, wallSize) {
-  const unit = Math.max(1, Math.round(squareSize * 0.013));
   const edge = strokeWidth / 2;
-  const layers = (width) => {
-    const border = strokeWidth
-      ? Math.max(Math.min(unit, strokeWidth), strokeWidth - width)
-      : 0;
-    // Concentric corners, from the fill's, which an unringed piece has too
-    const fillRadius = Math.max(0, pieceRadius - edge);
-    const result = [
-      {
-        color: "primary",
-        inset: -edge,
-        radius: fillRadius + border + width,
-      },
-    ];
-    if (border) {
-      result.push({
-        color: "border",
-        inset: width - edge,
-        radius: fillRadius + border,
-      });
-    }
-    result.push({
-      color: "fill",
-      inset: width + border - edge,
-      radius: fillRadius,
-    });
+  // Concentric corners, from the fill's, which an unringed piece has too
+  const fillRadius = Math.max(0, pieceRadius - edge);
+  const layers = (width) => ({
+    width,
     // The piece under the ring takes the ring's outer corners, so that none
     // of it shows past them: this is the corner of its path
-    const pathRadius = Math.max(0, fillRadius + border + width - edge);
-    return { width, border, pathRadius, layers: result };
-  };
-  const width = getPieceOutlineWidth(squareSize);
+    pathRadius: Math.max(0, fillRadius + width - edge),
+    layers: [
+      { color: "primary", inset: -edge, radius: fillRadius + width },
+      { color: "fill", inset: width - edge, radius: fillRadius },
+    ],
+  });
+  const width = strokeWidth || Math.max(1, getPieceStrokeWidth(1, squareSize));
   return {
     piece: layers(width),
     wall: layers(Math.min(width, (wallSize + strokeWidth) / 3)),
@@ -213,7 +196,7 @@ exports.textSizes = textSizes;
 exports.computeCanvasDimensions = computeCanvasDimensions;
 exports.coordToCanvas = coordToCanvas;
 exports.getStackOffset = getStackOffset;
-exports.getPieceOutlineWidth = getPieceOutlineWidth;
+exports.getPieceStrokeWidth = getPieceStrokeWidth;
 exports.getPieceRing = getPieceRing;
 exports.withAlpha = withAlpha;
 exports.limitText = limitText;
