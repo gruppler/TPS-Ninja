@@ -26,7 +26,7 @@ function drawAnalysisSvg(
   });
   if (!prepared) return;
 
-  const { size, layoutParams, placements, arrows, getStackHeight, getStackInfo } = prepared;
+  const { size, layoutParams, placements, arrows, getStackHeight, getStackInfo, getStackColors } = prepared;
 
   const ghostStrokeWidth = Math.round(
     theme.vars["piece-border-width"] * squareSize * 0.013 * 0.5
@@ -140,9 +140,22 @@ function drawAnalysisSvg(
 
     const arrowColor = getPlayerFlatOpaqueColor(theme, plyColor);
     const borderColor = getPieceBorderColor(theme, plyColor, "flat");
-    const textColor = theme[`player${plyColor}FlatDark`]
-      ? theme.colors.textLight
-      : theme.colors.textDark;
+    // A count's colour on a player's flat: a drop's player, else the mover's
+    const getTextColor = (color) =>
+      theme[`player${color || plyColor}FlatDark`]
+        ? theme.colors.textLight
+        : theme.colors.textDark;
+    // A drop's disc, as its player's flat
+    const drawDropDisc = (drop, dropR) => {
+      const color = drop.color || plyColor;
+      svg.circle(drop.x, drop.y, dropR, {
+        fill: getPlayerFlatOpaqueColor(theme, color),
+        stroke: hasArrowBorder
+          ? getPieceBorderColor(theme, color, "flat")
+          : undefined,
+        strokeWidth: hasArrowBorder ? borderWidth : undefined,
+      });
+    };
     const strokeScale =
       scale === null || scale === undefined ? getStrengthScale(strength) : scale;
     const coreLineWidth = lineWidth * strokeScale;
@@ -168,7 +181,8 @@ function drawAnalysisSvg(
       geometry,
       layoutParams,
       squareSize,
-      getStackHeight
+      getStackHeight,
+      getStackColors
     );
 
     // The pickup triangle under the arrowhead, which covers its tip where a
@@ -201,7 +215,6 @@ function drawAnalysisSvg(
 
     if (drops) {
       const {
-        dropR,
         dropFontSize,
         pickupLabel,
         intermediateDrops,
@@ -218,16 +231,12 @@ function drawAnalysisSvg(
       }
 
       intermediateDrops.forEach((drop) => {
-        svg.circle(drop.x, drop.y, dropR, {
-          fill: arrowColor,
-          stroke: hasArrowBorder ? borderColor : undefined,
-          strokeWidth: hasArrowBorder ? borderWidth : undefined,
-        });
         textItems.push({
           x: drop.x,
           y: drop.y,
           text: drop.text,
           size: dropFontSize,
+          color: drop.color,
         });
       });
 
@@ -237,6 +246,7 @@ function drawAnalysisSvg(
           y: finalDropLabel.y,
           text: finalDropLabel.text,
           size: dropFontSize,
+          color: finalDropLabel.color,
         });
       }
     }
@@ -254,9 +264,18 @@ function drawAnalysisSvg(
       });
     }
 
+    // The drops' discs over the line, which would otherwise cross them:
+    // each keeps its whole border, and its own colour where that's the
+    // other player's
+    if (drops) {
+      drops.intermediateDrops.forEach((drop) =>
+        drawDropDisc(drop, drops.dropR)
+      );
+    }
+
     textItems.forEach((item) => {
       svg.text(item.x, item.y, item.text, {
-        fill: textColor,
+        fill: getTextColor(item.color),
         fontSize: item.size,
         fontFamily: options.font,
         textAnchor: "middle",

@@ -27,7 +27,7 @@ function drawAnalysis(
   });
   if (!prepared) return;
 
-  const { size, layoutParams, placements, arrows, getStackHeight, getStackInfo } = prepared;
+  const { size, layoutParams, placements, arrows, getStackHeight, getStackInfo, getStackColors } = prepared;
 
   const ghostStrokeWidth = Math.round(
     theme.vars["piece-border-width"] * squareSize * 0.013 * 0.5
@@ -164,9 +164,11 @@ function drawAnalysis(
 
     const arrowColor = getPlayerFlatOpaqueColor(theme, plyColor);
     const borderColor = getPieceBorderColor(theme, plyColor, "flat");
-    const textColor = theme[`player${plyColor}FlatDark`]
-      ? theme.colors.textLight
-      : theme.colors.textDark;
+    // A count's colour on a player's flat: a drop's player, else the mover's
+    const getTextColor = (color) =>
+      theme[`player${color || plyColor}FlatDark`]
+        ? theme.colors.textLight
+        : theme.colors.textDark;
     const strokeScale =
       scale === null || scale === undefined ? getStrengthScale(strength) : scale;
     const coreLineWidth = lineWidth * strokeScale;
@@ -202,7 +204,8 @@ function drawAnalysis(
       geometry,
       layoutParams,
       squareSize,
-      getStackHeight
+      getStackHeight,
+      getStackColors
     );
 
     // Draw the pickup triangle under the arrowhead, which covers its tip
@@ -229,7 +232,6 @@ function drawAnalysis(
 
     if (drops) {
       const {
-        dropR,
         dropFontSize,
         pickupLabel,
         intermediateDrops,
@@ -246,16 +248,12 @@ function drawAnalysis(
       }
 
       intermediateDrops.forEach((drop) => {
-        octx.beginPath();
-        octx.arc(drop.x, drop.y, dropR, 0, 2 * Math.PI);
-        octx.closePath();
-        octx.fill();
-        if (hasArrowBorder) octx.stroke();
         textItems.push({
           x: drop.x,
           y: drop.y,
           text: drop.text,
           size: dropFontSize,
+          color: drop.color,
         });
       });
 
@@ -265,6 +263,7 @@ function drawAnalysis(
           y: finalDropLabel.y,
           text: finalDropLabel.text,
           size: dropFontSize,
+          color: finalDropLabel.color,
         });
       }
     }
@@ -287,8 +286,27 @@ function drawAnalysis(
       octx.stroke();
     }
 
+    // Draw the drops' discs over the line, which would otherwise cross
+    // them: each keeps its whole border, and its own colour where that's
+    // the other player's
+    if (drops) {
+      drops.intermediateDrops.forEach((drop) => {
+        const color = drop.color || plyColor;
+        octx.fillStyle = getPlayerFlatOpaqueColor(theme, color);
+        octx.beginPath();
+        octx.arc(drop.x, drop.y, drops.dropR, 0, 2 * Math.PI);
+        octx.closePath();
+        octx.fill();
+        if (hasArrowBorder) {
+          octx.strokeStyle = getPieceBorderColor(theme, color, "flat");
+          octx.lineWidth = borderWidth;
+          octx.stroke();
+        }
+      });
+    }
+
     textItems.forEach((item) => {
-      octx.fillStyle = textColor;
+      octx.fillStyle = getTextColor(item.color);
       octx.font = `${item.size}px ${options.font}`;
       octx.textAlign = "center";
       octx.textBaseline = "middle";

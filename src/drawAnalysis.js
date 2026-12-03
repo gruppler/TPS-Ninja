@@ -91,6 +91,7 @@ function prepareAnalysisData(
     arrows,
     getStackHeight: createStackHeightGetter(board, size),
     getStackInfo: createStackInfoGetter(board, size),
+    getStackColors: createStackColorsGetter(board, size),
   };
 }
 
@@ -262,7 +263,8 @@ function computeArrowDrops(
   geometry,
   layoutParams,
   squareSize,
-  getStackHeight
+  getStackHeight,
+  getStackColors
 ) {
   const {
     ply,
@@ -293,6 +295,11 @@ function computeArrowDrops(
   const dropFontSize = Math.round(squareSize * 0.1);
 
   const sourceHeight = getStackHeight(boardSquares[0]);
+  // Each drop's player; none where they aren't known, for the mover's
+  const colors = getDropColors(
+    ply,
+    getStackColors ? getStackColors(boardSquares[0]) : [],
+  );
   const showPickup = pickup > 1 || sourceHeight > 1;
 
   const pCx = from.x + ox + ndx * (sourceAdvance + squareSize * 0.03);
@@ -333,6 +340,7 @@ function computeArrowDrops(
         x: dropCx,
         y: dropCy,
         text: String(count),
+        color: colors[si - 1] || null,
       });
     }
   }
@@ -345,6 +353,7 @@ function computeArrowDrops(
         x: baseX + (finalTipX - baseX) * 0.3,
         y: baseY + (finalTipY - baseY) * 0.3,
         text: String(lastCount),
+        color: colors[dist.length - 1] || null,
       };
     }
   }
@@ -364,6 +373,32 @@ function computeArrowDrops(
     intermediateDrops,
     finalDropLabel,
   };
+}
+
+// For a stack move, the player whose piece ends up on top of what is dropped
+// on each square after the first, in order. The pieces carried are the
+// source's top `ply.pieceCount`, dealt out from the bottom by
+// `ply.distribution`; `stackColors` is the source's pieces' players, from the
+// bottom. None where the source holds fewer pieces than the move carries.
+function getDropColors(ply, stackColors) {
+  const count = parseInt(ply.pieceCount, 10) || 1;
+  if (!stackColors || stackColors.length < count) {
+    return [];
+  }
+  const carried = stackColors.slice(-count);
+  const drops = String(ply.distribution || count)
+    .split("")
+    .map((n) => parseInt(n, 10));
+  const colors = [];
+  let dropped = 0;
+  for (const drop of drops) {
+    dropped += drop;
+    if (!(drop > 0) || dropped > count) {
+      return [];
+    }
+    colors.push(carried[dropped - 1]);
+  }
+  return colors;
 }
 
 function dedupeMoves(moves) {
@@ -401,6 +436,25 @@ function createStackHeightGetter(board, size) {
       return board.squares[by][bx].pieces.length;
     }
     return 0;
+  };
+}
+
+// The players of a square's pieces, from the bottom
+function createStackColorsGetter(board, size) {
+  return (coord) => {
+    const bx = "abcdefgh".indexOf(coord[0]);
+    const by = parseInt(coord.slice(1), 10) - 1;
+    if (
+      bx >= 0 &&
+      bx < size &&
+      by >= 0 &&
+      by < size &&
+      board.squares[by] &&
+      board.squares[by][bx]
+    ) {
+      return (board.squares[by][bx].pieces || []).map((piece) => piece.color);
+    }
+    return [];
   };
 }
 
@@ -638,5 +692,6 @@ exports.getStrengthScale = getStrengthScale;
 exports.getPlayerFlatOpaqueColor = getPlayerFlatOpaqueColor;
 exports.computeArrowGeometry = computeArrowGeometry;
 exports.computeArrowDrops = computeArrowDrops;
+exports.getDropColors = getDropColors;
 exports.groupOverlappingArrows = groupOverlappingArrows;
 exports.getGroupOffsets = getGroupOffsets;
