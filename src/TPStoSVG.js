@@ -246,7 +246,7 @@ export const TPStoSVGString = function (options = {}) {
 
   // Unplayed Pieces
   if (options.unplayedPieces) {
-    drawUnplayedPiecesSvg(svg, options, board, theme, dims);
+    drawUnplayedPiecesSvg(svg, options, board, theme, dims, hlPieces);
   }
 
   return svg.toString();

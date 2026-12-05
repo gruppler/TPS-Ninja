@@ -355,8 +355,9 @@ export function createSquareDrawer(
 
     const type = getPieceType(piece);
     // A ringed piece's border is the ring's colour, and its path takes the
-    // ring's outer corners
-    const isRinged = piece.square && !isImmovable && hlPieces.includes(piece);
+    // ring's outer corners. A piece waiting in the reserve is ringed too, for
+    // a placement not yet done.
+    const isRinged = !isImmovable && hlPieces.includes(piece);
     const borderColor = isRinged
       ? theme.colors.primary
       : getPieceBorderColor(theme, piece.color, type);
@@ -594,6 +595,7 @@ export function drawUnplayedPieces(
   theme,
   drawPiece,
   dims,
+  hlPieces = [],
 ) {
   const {
     squareSize,
@@ -692,26 +694,37 @@ export function drawUnplayedPieces(
     // Sort ascending so innermost (ratio=0) are drawn first (behind) and cap/outermost (ratio=1) last (on top)
     allPiecesToDraw.sort((a, b) => a.ratio - b.ratio);
 
+    // The ring on the pieces a placement not yet done will take
+    const ring = getPieceRing(
+      squareSize,
+      theme.vars["piece-border-width"] > 0 ? strokeWidth : 0,
+      pieceRadius,
+      dims.wallSize,
+    ).piece;
+
     allPiecesToDraw.forEach(({ piece, xPixel }) => {
       ctx.save();
       ctx.translate(xPixel, panelCenterY);
       const type = getPieceType(piece);
-      if (piece.isCapstone) {
-        ctx.fillStyle = getPieceColor(theme, piece.color, type);
+      const isRinged = hlPieces.includes(piece);
+      // The piece's shape, shrunk by `inset` on every side
+      const trace = (inset, radius) => {
         ctx.beginPath();
-        ctx.arc(0, 0, pieceSize / 2, 0, 2 * Math.PI);
-      } else {
-        ctx.fillStyle = getPieceColor(theme, piece.color, type);
-        ctx.beginPath();
-        roundRect(
-          ctx,
-          -pieceSize / 2,
-          -pieceSize / 2,
-          pieceSize,
-          pieceSize,
-          pieceRadius,
-        );
-      }
+        if (piece.isCapstone) {
+          ctx.arc(0, 0, pieceSize / 2 - inset, 0, 2 * Math.PI);
+        } else {
+          roundRect(
+            ctx,
+            -pieceSize / 2 + inset,
+            -pieceSize / 2 + inset,
+            pieceSize - inset * 2,
+            pieceSize - inset * 2,
+            Math.min(radius, pieceSize / 2 - inset),
+          );
+        }
+      };
+      ctx.fillStyle = getPieceColor(theme, piece.color, type);
+      trace(0, isRinged ? ring.pathRadius : pieceRadius);
       ctx.save();
       ctx.shadowBlur = shadowBlur;
       ctx.shadowOffsetY = shadowOffset;
@@ -719,9 +732,20 @@ export function drawUnplayedPieces(
       ctx.fill();
       ctx.restore();
       if (theme.vars["piece-border-width"] > 0) {
-        ctx.strokeStyle = getPieceBorderColor(theme, piece.color, type);
+        ctx.strokeStyle = isRinged
+          ? theme.colors.primary
+          : getPieceBorderColor(theme, piece.color, type);
         ctx.lineWidth = strokeWidth;
         ctx.stroke();
+      }
+      // Ring, over the piece where its border is, with the fill inside it
+      if (isRinged) {
+        const colors = { primary: theme.colors.primary, fill: ctx.fillStyle };
+        ring.layers.forEach(({ color, inset, radius }) => {
+          trace(inset, radius);
+          ctx.fillStyle = colors[color];
+          ctx.fill();
+        });
       }
       ctx.restore();
     });
