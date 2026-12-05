@@ -237,7 +237,7 @@ const TPStoCanvas = function (options = {}) {
 
   // Unplayed Pieces
   if (options.unplayedPieces) {
-    drawUnplayedPieces(ctx, options, board, theme, drawPiece, dims);
+    drawUnplayedPieces(ctx, options, board, theme, drawPiece, dims, hlPieces);
   }
 
   canvas.ctx = ctx;

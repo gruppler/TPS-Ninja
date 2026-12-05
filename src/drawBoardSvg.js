@@ -601,8 +601,9 @@ function drawPieceSvg(
   const type = getPieceType(piece);
   const fillColor = getPieceColor(theme, piece.color, type);
   // A ringed piece's border is the ring's colour, and its path takes the
-  // ring's outer corners
-  const isRinged = ring && piece.square && !isImmovable;
+  // ring's outer corners. A piece waiting in the reserve is ringed too, for
+  // a placement not yet done.
+  const isRinged = ring && !isImmovable;
   const borderColor = isRinged
     ? theme.colors.primary
     : getPieceBorderColor(theme, piece.color, type);
@@ -739,7 +740,14 @@ function drawUnplayedPanelSvg(svg, options, theme, dims) {
   drawEvaluationBarSvg(svg, options, theme, dims);
 }
 
-function drawUnplayedPiecesSvg(svg, options, board, theme, dims) {
+function drawUnplayedPiecesSvg(
+  svg,
+  options,
+  board,
+  theme,
+  dims,
+  hlPieces = [],
+) {
   const {
     squareSize,
     pieceSize,
@@ -757,6 +765,14 @@ function drawUnplayedPiecesSvg(svg, options, board, theme, dims) {
     unplayedHeight,
   } = dims;
   const pieceShadowId = "pieceShadow";
+
+  // The ring on the pieces a placement not yet done will take
+  const pieceRing = getPieceRing(
+    squareSize,
+    theme.vars["piece-border-width"] > 0 ? strokeWidth : 0,
+    pieceRadius,
+    wallSize,
+  );
 
   if (options.verticalLayout) {
     const isDBS = options.opening === "double black stack";
@@ -825,32 +841,46 @@ function drawUnplayedPiecesSvg(svg, options, board, theme, dims) {
     allPiecesToDraw.forEach(({ piece, cx, cy }) => {
       const type = getPieceType(piece);
       const fill = getPieceColor(theme, piece.color, type);
-      const borderColor = getPieceBorderColor(theme, piece.color, type);
-      if (piece.isCapstone) {
-        svg.openGroup({ filter: pieceShadowId });
-        svg.circle(cx, cy, pieceSize / 2, {
+      const isRinged = hlPieces.includes(piece);
+      const ring = pieceRing.piece;
+      const borderColor = isRinged
+        ? theme.colors.primary
+        : getPieceBorderColor(theme, piece.color, type);
+      // The piece's shape, shrunk by `inset` on every side
+      const shape = (style, filter, inset = 0, radius = pieceRadius) => {
+        svg.openGroup({ filter });
+        if (piece.isCapstone) {
+          svg.circle(cx, cy, pieceSize / 2 - inset, style);
+        } else {
+          svg.path(
+            svg.roundRectPath(
+              cx - Math.round(pieceSize / 2) + inset,
+              cy - Math.round(pieceSize / 2) + inset,
+              pieceSize - inset * 2,
+              pieceSize - inset * 2,
+              Math.min(radius, pieceSize / 2 - inset),
+            ),
+            style,
+          );
+        }
+        svg.closeGroup();
+      };
+      shape(
+        {
           fill,
           stroke: hasBorder ? borderColor : undefined,
           strokeWidth: hasBorder ? strokeWidth : undefined,
-        });
-        svg.closeGroup();
-      } else {
-        svg.openGroup({ filter: pieceShadowId });
-        svg.path(
-          svg.roundRectPath(
-            cx - Math.round(pieceSize / 2),
-            cy - Math.round(pieceSize / 2),
-            pieceSize,
-            pieceSize,
-            pieceRadius,
-          ),
-          {
-            fill,
-            stroke: hasBorder ? borderColor : undefined,
-            strokeWidth: hasBorder ? strokeWidth : undefined,
-          },
+        },
+        pieceShadowId,
+        0,
+        isRinged ? ring.pathRadius : pieceRadius,
+      );
+      // Ring, over the piece where its border is, with the fill inside it
+      if (isRinged) {
+        const colors = { primary: theme.colors.primary, fill };
+        ring.layers.forEach(({ color, inset, radius }) =>
+          shape({ fill: colors[color] }, undefined, inset, radius),
         );
-        svg.closeGroup();
       }
     });
     return;
@@ -884,6 +914,7 @@ function drawUnplayedPiecesSvg(svg, options, board, theme, dims) {
           strokeWidth,
           pieceShadowId,
           axisLabelInsetPx: 0,
+          ring: hlPieces.includes(piece) ? pieceRing : null,
         });
       });
     });

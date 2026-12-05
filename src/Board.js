@@ -321,13 +321,8 @@ exports.Board = class {
     if (ply.pieceCount > this.size) {
       throw new Error("Ply violates carry limit");
     }
-    const isDBS = this.options.opening === "double black stack";
-    const isSwapOpening = this.options.opening === "swap" || isDBS;
-    const isFirstMove =
-      this.linenum === 1 &&
-      !(
-        this.pieces.played[1].flat.length && this.pieces.played[2].flat.length
-      );
+    const placement = this.getPlacement();
+    const { isFirstMove, isSwapOpening, color } = placement;
     if (isFirstMove && isSwapOpening && (ply.specialPiece || ply.movement)) {
       throw new Error("Invalid first move");
     }
@@ -361,18 +356,12 @@ exports.Board = class {
           if (square.piece) {
             throw new Error("Invalid move");
           }
-          const color =
-            isSwapOpening && isFirstMove
-              ? this.player === 1
-                ? 2
-                : 1
-              : this.player;
           const piece = this.playPiece(color, type, square);
           if (!piece) {
             throw new Error("Invalid move");
           }
           piece.ply = ply;
-          if (isDBS && isFirstMove && this.player === 1) {
+          if (placement.count === 2) {
             const piece2 = this.playPiece(color, type, square);
             if (!piece2) {
               throw new Error("Invalid move");
@@ -431,9 +420,27 @@ exports.Board = class {
     return ply;
   }
 
+  // What a placement by the player to move takes from the reserve: the
+  // opponent's colour on each player's first turn of a swap opening, and two
+  // pieces on the first player's first turn of a double black stack opening
+  getPlacement() {
+    const isDBS = this.options.opening === "double black stack";
+    const isSwapOpening = this.options.opening === "swap" || isDBS;
+    const isFirstMove =
+      this.linenum === 1 &&
+      !(
+        this.pieces.played[1].flat.length && this.pieces.played[2].flat.length
+      );
+    const color =
+      isSwapOpening && isFirstMove ? (this.player === 1 ? 2 : 1) : this.player;
+    const count = isDBS && isFirstMove && this.player === 1 ? 2 : 1;
+    return { isFirstMove, isSwapOpening, color, count };
+  }
+
   // The pieces a ply moves: the one it places, or the ones it carries. Once the
   // ply is done they're found where they landed; before that, where they wait
-  // to be picked up, and a piece yet to be placed isn't on the board at all.
+  // to be picked up: on the board, or in the reserve for a placement, where
+  // they're the next of their colour and type, as playPiece takes them.
   getPlyPieces(ply, isDone = true) {
     const pieces = [];
     const take = (coord, count) => {
@@ -449,6 +456,11 @@ exports.Board = class {
       // (two pieces, in a double black stack opening)
       if (isDone) {
         take(ply.squares[0], Infinity);
+      } else {
+        const { color, count } = this.getPlacement();
+        const type = ply.pieceType;
+        const next = this.pieces.played[color][type].length;
+        pieces.push(...this.pieces.all[color][type].slice(next, next + count));
       }
     } else if (isDone) {
       ply.stackDistribution.forEach((count, i) =>
