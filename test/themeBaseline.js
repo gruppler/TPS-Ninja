@@ -28,6 +28,11 @@
 // with the letters centred in it, after showing that every horizontal hash
 // still matched and that the same 120 vertical ones changed.
 //
+// And again, from the source of the commit after it (Craig, 2026-12-06: "I
+// think C"), which centres the letters in that gap by their line box, with no
+// raise for their x-height, after showing that every horizontal hash still
+// matched and that the same 120 vertical ones changed.
+//
 // The hashes hold only where they were made: PNG bytes depend on the canvas
 // and cairo build and on the font "sans" resolves to, and SVG text is measured
 // through canvas. The fixture records a canary, the hashes of one simple
