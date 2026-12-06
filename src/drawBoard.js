@@ -1,6 +1,7 @@
 import {
   getPieceRing,
   getStackOffset,
+  getUnplayedPanelRect,
   roundRect,
   withAlpha,
 } from "./drawUtils.js";
@@ -18,15 +19,7 @@ export function drawAxisLabels(
   options,
   board,
   theme,
-  {
-    fontSize,
-    squareSize,
-    padding,
-    axisSize,
-    headerHeight,
-    boardSize,
-    unplayedHeight,
-  },
+  { fontSize, squareSize, padding, axisSize, headerHeight, boardSize },
 ) {
   let cols = "abcdefgh".substring(0, board.size).split("");
   let rows = "12345678".substring(0, board.size).split("");
@@ -57,16 +50,21 @@ export function drawAxisLabels(
       theme.secondaryDark || options.bgAlpha < 0.5
         ? theme.colors.textLight
         : theme.colors.textDark;
-    // In vertical layout, column labels appear below the reserves strip
+    // Column labels sit directly under the board. In vertical layout the
+    // reserves strip is below them, and they're centred in the space between
+    const isAboveReserves = options.verticalLayout && options.unplayedPieces;
     const colLabelY =
       padding +
       headerHeight +
       boardSize +
-      (options.verticalLayout ? unplayedHeight : 0) +
-      (padding ? (axisSize + padding) / 2 : axisSize);
+      (isAboveReserves
+        ? axisSize / 2
+        : padding
+          ? (axisSize + padding) / 2
+          : axisSize);
     for (let i = 0; i < board.size; i++) {
       const coord = [xAxis[i], yAxis[i]];
-      ctx.textBaseline = padding ? "middle" : "bottom";
+      ctx.textBaseline = padding || isAboveReserves ? "middle" : "bottom";
       ctx.textAlign = "center";
       ctx.fillText(
         coord[0],
@@ -608,31 +606,21 @@ export function drawUnplayedPieces(
     axisSize,
     headerHeight,
     boardSize,
-    boardRadius,
-    unplayedWidth,
     unplayedHeight,
   } = dims;
 
+  // Panel beside the board, or below it
+  const panel = getUnplayedPanelRect(options, dims);
+  ctx.fillStyle = theme.colors.board3;
+  roundRect(ctx, panel.x, panel.y, panel.width, panel.height, panel.corners);
+  ctx.fill();
+
+  drawEvaluationBarCanvas(ctx, options, theme, dims);
+
   if (options.verticalLayout) {
-    // Panel below the board
-    ctx.fillStyle = theme.colors.board3;
-    roundRect(
-      ctx,
-      axisSize + padding,
-      headerHeight + padding + boardSize,
-      boardSize,
-      unplayedHeight,
-      { bl: boardRadius, br: boardRadius },
-    );
-    ctx.fill();
-
-    drawEvaluationBarCanvas(ctx, options, theme, dims);
-
     const isDBS = options.opening === "double black stack";
     const dbsExtra = isDBS ? 1 : 0;
-    const panelCenterY = Math.round(
-      padding + headerHeight + boardSize + unplayedHeight / 2,
-    );
+    const panelCenterY = Math.round(panel.y + unplayedHeight / 2);
     const boardLeftX = padding + axisSize;
     const scale = board.size / 2 - 1 + 0.125;
 
@@ -753,19 +741,6 @@ export function drawUnplayedPieces(
   }
 
   // Horizontal layout (original)
-  ctx.fillStyle = theme.colors.board3;
-  roundRect(
-    ctx,
-    axisSize + padding + boardSize,
-    headerHeight + padding,
-    unplayedWidth,
-    boardSize,
-    { tr: boardRadius, br: boardRadius },
-  );
-  ctx.fill();
-
-  drawEvaluationBarCanvas(ctx, options, theme, dims);
-
   [1, 2].forEach((color) => {
     ctx.save();
     ctx.translate(

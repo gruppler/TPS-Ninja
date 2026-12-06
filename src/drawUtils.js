@@ -64,6 +64,46 @@ export function computeCanvasDimensions(pieceSize, board, options, theme) {
   return { width, height };
 }
 
+// The panel behind the unplayed pieces: beside the board, or below it in
+// vertical layout, joined to the board's edge as one rounded shape. In
+// vertical layout with the large axis labels, the x-axis letters sit directly
+// under the board instead, and the panel below them is a rounded rectangle of
+// its own.
+export function getUnplayedPanelRect(
+  options,
+  {
+    padding,
+    axisSize,
+    headerHeight,
+    boardSize,
+    boardRadius,
+    unplayedWidth,
+    unplayedHeight,
+  },
+) {
+  if (!options.verticalLayout) {
+    return {
+      x: padding + axisSize + boardSize,
+      y: padding + headerHeight,
+      width: unplayedWidth,
+      height: boardSize,
+      corners: { tr: boardRadius, br: boardRadius },
+      joined: true,
+    };
+  }
+  const joined = !axisSize;
+  return {
+    x: padding + axisSize,
+    y: padding + headerHeight + boardSize + axisSize,
+    width: boardSize,
+    height: unplayedHeight,
+    corners: joined
+      ? { bl: boardRadius, br: boardRadius }
+      : { tl: boardRadius, tr: boardRadius, bl: boardRadius, br: boardRadius },
+    joined,
+  };
+}
+
 export function coordToCanvas(
   coord,
   { size, transform, squareSize, padding, axisSize, headerHeight },
