@@ -60,7 +60,7 @@ export function drawAxisLabels(
       headerHeight +
       boardSize +
       (gap
-        ? getReserveLettersY(options, { axisSize, padding, fontSize })
+        ? getReserveLettersY(options, { axisSize, padding })
         : padding
           ? (axisSize + padding) / 2
           : axisSize);

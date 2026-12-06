@@ -59,10 +59,11 @@ export function drawAxisLabelsSvg(
       headerHeight +
       boardSize +
       (gap
-        ? getReserveLettersY(options, { axisSize, padding, fontSize })
+        ? getReserveLettersY(options, { axisSize, padding })
         : padding
           ? (axisSize + padding) / 2
           : axisSize);
+
     for (let i = 0; i < board.size; i++) {
       const coord = [xAxis[i], yAxis[i]];
       // X axis (bottom)

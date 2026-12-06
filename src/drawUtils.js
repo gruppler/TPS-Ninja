@@ -85,10 +85,9 @@ export function getReserveGapExtra(options, { axisSize, padding }) {
 }
 
 // Where the letters in that gap are centred, below the board's bottom edge:
-// the gap's middle, less a tenth of the font size, which centres their
-// x-height rather than their line box
-export function getReserveLettersY(options, { axisSize, padding, fontSize }) {
-  return getReserveGap(options, { axisSize, padding }) / 2 - fontSize * 0.1;
+// the gap's middle, which centres their line box, as the row numbers are
+export function getReserveLettersY(options, { axisSize, padding }) {
+  return getReserveGap(options, { axisSize, padding }) / 2;
 }
 
 // The panel behind the unplayed pieces: beside the board, or below it in

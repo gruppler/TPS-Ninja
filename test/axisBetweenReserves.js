@@ -8,6 +8,10 @@
 // so the changed cases' images are the padding taller than the sizes recorded
 // here, which were made before either round; the test adds the padding.
 //
+// Round 3, Craig, 2026-12-06, after seeing four variants: "I think C". The gap
+// is as in round 2, but the letters are centred in it by their line box, as
+// the row numbers are in their band, with no raise for their x-height.
+//
 // axisBetweenReserves.json was made (node test/axisBetweenReserves.js) from the
 // source before that change: the hashes of the configurations it leaves alone,
 // and the image sizes of the ones it changes, which it keeps. Like

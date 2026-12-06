@@ -2,9 +2,9 @@
 // x-axis letters sit directly under the board, between it and the reserve
 // panel, which is a rounded rectangle of its own; everything on the panel
 // moves down with it. The gap between board and panel is the letters' height
-// plus the padding, with the letters centred in it by their x-height, so that
-// the space above and below them is equal. Every other configuration draws as it did: see
-// axisBetweenReserves.js
+// plus the padding, with the letters centred in it by their line box, as the
+// row numbers are in their band. Every other configuration draws as it did:
+// see axisBetweenReserves.js
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -123,9 +123,8 @@ for (const [key, options] of cases([["vertical", CHANGED]])) {
     assert.deepEqual(g.panel, g.expected);
     assert.ok(hasFourRoundCorners(g.panelD), `panel: ${g.panelD}`);
     assert.ok(g.letters.length > 0);
-    // The middle of the gap, less a tenth of the font size, which centres
-    // the letters' x-height
-    const y = (g.board.bottom + g.panel.top) / 2 - g.fontSize * 0.1;
+    // The middle of the gap, with no raise
+    const y = (g.board.bottom + g.panel.top) / 2;
     for (const letter of g.letters) {
       assert.ok(
         Math.abs(+letter.y - y) < 0.01,
@@ -197,16 +196,22 @@ for (const [key, options] of cases([["vertical", CHANGED]])) {
     assert.deepEqual(pixel(x, top + 2), hex(classic.colors.board3));
   });
 
-  test(`PNG, ${key}: the letter a has equal space above and below`, () => {
+  test(`PNG, ${key}: the letter b has equal space above and below`, () => {
     const canvas = TPStoCanvas({ ...base, boardEvalBar: false });
     const g = geometry(TPStoSVGString({ ...base, boardEvalBar: false }));
     const ctx = canvas.getContext("2d");
     const gap = g.axisSize + g.padding;
     assert.equal(g.expected.top - g.board.bottom, gap);
-    const width = Math.round(
-      (g.board.right - g.board.left) / (key.startsWith("8x8") ? 8 : 5),
+    const size = key.startsWith("8x8") ? 8 : 5;
+    const width = Math.round((g.board.right - g.board.left) / size);
+    // Column b's band: its letter has no descender, so the space above and
+    // below its ink is the line box's centring, undisturbed
+    const { data } = ctx.getImageData(
+      g.board.left + width,
+      g.board.bottom,
+      width,
+      gap,
     );
-    const { data } = ctx.getImageData(g.board.left, g.board.bottom, width, gap);
     const bg = [1, 3, 5].map((k) =>
       parseInt(classic.colors.secondary.substr(k, 2), 16),
     );
@@ -224,6 +229,13 @@ for (const [key, options] of cases([["vertical", CHANGED]])) {
     const above = Math.min(...rows);
     const below = gap - 1 - Math.max(...rows);
     assert.ok(Math.abs(above - below) <= 1, `above ${above}, below ${below}`);
+    if (key.startsWith("5x5")) {
+      const want = g.padding ? 15 : 9;
+      assert.ok(
+        Math.abs(above - want) <= 1,
+        `above ${above}, below ${below}, want ${want}`,
+      );
+    }
   });
 }
 
