@@ -1,7 +1,9 @@
 // In vertical layout with the unplayed pieces and the large axis labels, the
 // x-axis letters sit directly under the board, between it and the reserve
 // panel, which is a rounded rectangle of its own; everything on the panel
-// moves down with it. Every other configuration draws as it did: see
+// moves down with it. The gap between board and panel is the letters' height
+// plus the padding, with the letters centred in it by their x-height, so that
+// the space above and below them is equal. Every other configuration draws as it did: see
 // axisBetweenReserves.js
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -70,12 +72,15 @@ function geometry(svg) {
     padding,
     axisSize,
     height,
-    // Where the panel belongs: the letters' height below the board, to the
-    // padding at the image's foot
+    fontSize: +attrs(svg.match(/<text [^>]*axisLabelShadow[^>]*>/)[0])[
+      "font-size"
+    ],
+    // Where the panel belongs: the letters' height plus the padding below the
+    // board, to the padding at the image's foot
     expected: {
       left: board.left,
       right: board.right,
-      top: board.bottom + axisSize,
+      top: board.bottom + axisSize + padding,
       bottom: height - padding,
     },
     panelD: panelTag[1],
@@ -118,10 +123,13 @@ for (const [key, options] of cases([["vertical", CHANGED]])) {
     assert.deepEqual(g.panel, g.expected);
     assert.ok(hasFourRoundCorners(g.panelD), `panel: ${g.panelD}`);
     assert.ok(g.letters.length > 0);
-    for (const { y } of g.letters) {
+    // The middle of the gap, less a tenth of the font size, which centres
+    // the letters' x-height
+    const y = (g.board.bottom + g.panel.top) / 2 - g.fontSize * 0.1;
+    for (const letter of g.letters) {
       assert.ok(
-        +y > g.board.bottom && +y < g.panel.top,
-        `letter at ${y}, board ${g.board.bottom}, panel ${g.panel.top}`,
+        Math.abs(+letter.y - y) < 0.01,
+        `letter at ${letter.y}, want ${y}`,
       );
     }
     // The numbers stay beside the board
@@ -182,17 +190,54 @@ for (const [key, options] of cases([["vertical", CHANGED]])) {
     const pixel = (x, y) => [...ctx.getImageData(x, y, 1, 1).data.slice(0, 3)];
     const hex = (color) =>
       [1, 3, 5].map((k) => parseInt(color.substr(k, 2), 16));
-    // Clear of the letters, centred in their columns, and of the pieces
-    const x = g.board.left + 5;
-    const y = g.board.bottom + Math.round(g.axisSize / 2);
-    assert.deepEqual(pixel(x, y), hex(classic.colors.secondary));
-    assert.deepEqual(pixel(x, y + g.axisSize), hex(classic.colors.board3));
+    // Clear of the letters, and of the panel's corner
+    const x = g.board.left + 24;
+    const top = g.board.bottom + g.axisSize + g.padding;
+    assert.deepEqual(pixel(x, top - 2), hex(classic.colors.secondary));
+    assert.deepEqual(pixel(x, top + 2), hex(classic.colors.board3));
+  });
+
+  test(`PNG, ${key}: the letter a has equal space above and below`, () => {
+    const canvas = TPStoCanvas({ ...base, boardEvalBar: false });
+    const g = geometry(TPStoSVGString({ ...base, boardEvalBar: false }));
+    const ctx = canvas.getContext("2d");
+    const gap = g.axisSize + g.padding;
+    assert.equal(g.expected.top - g.board.bottom, gap);
+    const width = Math.round(
+      (g.board.right - g.board.left) / (key.startsWith("8x8") ? 8 : 5),
+    );
+    const { data } = ctx.getImageData(g.board.left, g.board.bottom, width, gap);
+    const bg = [1, 3, 5].map((k) =>
+      parseInt(classic.colors.secondary.substr(k, 2), 16),
+    );
+    // The letter's ink: pixels clearly different from the background
+    const rows = [];
+    for (let row = 0; row < gap; row++) {
+      for (let col = 0; col < width; col++) {
+        const i = (row * width + col) * 4;
+        if ([0, 1, 2].some((c) => Math.abs(data[i + c] - bg[c]) > 100)) {
+          rows.push(row);
+        }
+      }
+    }
+    assert.ok(rows.length > 0, "no ink");
+    const above = Math.min(...rows);
+    const below = gap - 1 - Math.max(...rows);
+    assert.ok(Math.abs(above - below) <= 1, `above ${above}, below ${below}`);
   });
 }
 
-// The canvas sizes are the ones recorded before the change
-test("PNG: the image is the size it was", () => {
-  assert.deepEqual(sizes(), fixture.sizes);
+// The canvas sizes are the ones recorded at the start, plus the padding the
+// gap gained
+test("PNG: the image is as tall as it was, plus the padding", () => {
+  const actual = sizes();
+  assert.deepEqual(Object.keys(actual), Object.keys(fixture.sizes));
+  for (const [key, options] of cases([["changed", CHANGED]])) {
+    const [width, height] = fixture.sizes[key];
+    const { padding } = geometry(TPStoSVGString({ ...options, ...BARE }));
+    assert.equal(actual[key][0], width, key);
+    assert.equal(actual[key][1], height + padding, key);
+  }
 });
 
 test("every other configuration draws as it did", (t) => {

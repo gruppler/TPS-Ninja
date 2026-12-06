@@ -59,16 +59,43 @@ export function computeCanvasDimensions(pieceSize, board, options, theme) {
 
   const width = unplayedWidth + axisSize + boardSize + padding * 2;
   const height =
-    headerHeight + axisSize + boardSize + unplayedHeight + padding * 2;
+    headerHeight +
+    axisSize +
+    boardSize +
+    unplayedHeight +
+    getReserveGapExtra(options, { axisSize, padding }) +
+    padding * 2;
 
   return { width, height };
+}
+
+// The gap between the board's bottom edge and the reserve panel's top edge,
+// where the large x-axis letters sit between them (vertical layout, reserves):
+// the letters' height and the padding. Zero where the panel joins the board.
+export function getReserveGap(options, { axisSize, padding }) {
+  return options.verticalLayout && options.unplayedPieces && axisSize
+    ? axisSize + padding
+    : 0;
+}
+
+// How much taller the gap makes the image than the letters' height alone
+export function getReserveGapExtra(options, { axisSize, padding }) {
+  const gap = getReserveGap(options, { axisSize, padding });
+  return gap ? gap - axisSize : 0;
+}
+
+// Where the letters in that gap are centred, below the board's bottom edge:
+// the gap's middle, less a tenth of the font size, which centres their
+// x-height rather than their line box
+export function getReserveLettersY(options, { axisSize, padding, fontSize }) {
+  return getReserveGap(options, { axisSize, padding }) / 2 - fontSize * 0.1;
 }
 
 // The panel behind the unplayed pieces: beside the board, or below it in
 // vertical layout, joined to the board's edge as one rounded shape. In
 // vertical layout with the large axis labels, the x-axis letters sit directly
-// under the board instead, and the panel below them is a rounded rectangle of
-// its own.
+// under the board instead, and the panel below them (the letters' height and
+// the padding lower) is a rounded rectangle of its own.
 export function getUnplayedPanelRect(
   options,
   {
@@ -94,7 +121,11 @@ export function getUnplayedPanelRect(
   const joined = !axisSize;
   return {
     x: padding + axisSize,
-    y: padding + headerHeight + boardSize + axisSize,
+    y:
+      padding +
+      headerHeight +
+      boardSize +
+      getReserveGap(options, { axisSize, padding }),
     width: boardSize,
     height: unplayedHeight,
     corners: joined

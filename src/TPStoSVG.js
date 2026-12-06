@@ -4,7 +4,12 @@ import { Ply } from "./Ply.js";
 import isArray from "lodash-es/isArray.js";
 import isString from "lodash-es/isString.js";
 import last from "lodash-es/last.js";
-import { pieceSizes, textSizes, getPieceStrokeWidth } from "./drawUtils.js";
+import {
+  pieceSizes,
+  textSizes,
+  getPieceStrokeWidth,
+  getReserveGapExtra,
+} from "./drawUtils.js";
 import { sanitizeOptions } from "./options.js";
 import { parseTheme } from "./parseTheme.js";
 import { SvgBuilder } from "./SvgBuilder.js";
@@ -137,7 +142,12 @@ export const TPStoSVGString = function (options = {}) {
 
   const canvasWidth = unplayedWidth + axisSize + boardSize + padding * 2;
   const canvasHeight =
-    headerHeight + axisSize + boardSize + unplayedHeight + padding * 2;
+    headerHeight +
+    axisSize +
+    boardSize +
+    unplayedHeight +
+    getReserveGapExtra(options, { axisSize, padding }) +
+    padding * 2;
 
   if (options.transparent) {
     options.bgAlpha = 0;

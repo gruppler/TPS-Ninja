@@ -1,5 +1,7 @@
 import {
   getPieceRing,
+  getReserveGap,
+  getReserveLettersY,
   getStackOffset,
   getUnplayedPanelRect,
   roundRect,
@@ -51,20 +53,20 @@ export function drawAxisLabels(
         ? theme.colors.textLight
         : theme.colors.textDark;
     // Column labels sit directly under the board. In vertical layout the
-    // reserves strip is below them, and they're centred in the space between
-    const isAboveReserves = options.verticalLayout && options.unplayedPieces;
+    // reserves panel is below them, and they're centred in the gap between
+    const gap = getReserveGap(options, { axisSize, padding });
     const colLabelY =
       padding +
       headerHeight +
       boardSize +
-      (isAboveReserves
-        ? axisSize / 2
+      (gap
+        ? getReserveLettersY(options, { axisSize, padding, fontSize })
         : padding
           ? (axisSize + padding) / 2
           : axisSize);
     for (let i = 0; i < board.size; i++) {
       const coord = [xAxis[i], yAxis[i]];
-      ctx.textBaseline = padding || isAboveReserves ? "middle" : "bottom";
+      ctx.textBaseline = padding || gap ? "middle" : "bottom";
       ctx.textAlign = "center";
       ctx.fillText(
         coord[0],

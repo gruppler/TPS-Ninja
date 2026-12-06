@@ -2,6 +2,12 @@
 // unplayed pieces and the large axis labels, the x-axis letters sit between
 // the board and the reserve panel; every other configuration draws as it did.
 //
+// Round 2, Craig, 2026-12-06: "The spacing above and below the column labels
+// should be equal, which will make the canvas size a bit taller." The gap
+// between the board and the panel is now the letters' height plus the padding,
+// so the changed cases' images are the padding taller than the sizes recorded
+// here, which were made before either round; the test adds the padding.
+//
 // axisBetweenReserves.json was made (node test/axisBetweenReserves.js) from the
 // source before that change: the hashes of the configurations it leaves alone,
 // and the image sizes of the ones it changes, which it keeps. Like
