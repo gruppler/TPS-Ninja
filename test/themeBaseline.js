@@ -23,6 +23,11 @@
 // showing that every horizontal hash still matched and that exactly the 120
 // vertical ones changed.
 //
+// They were made again, from the source of commit 7d27546, which makes the gap
+// between the board and the reserves the letters' height plus the padding,
+// with the letters centred in it, after showing that every horizontal hash
+// still matched and that the same 120 vertical ones changed.
+//
 // The hashes hold only where they were made: PNG bytes depend on the canvas
 // and cairo build and on the font "sans" resolves to, and SVG text is measured
 // through canvas. The fixture records a canary, the hashes of one simple
