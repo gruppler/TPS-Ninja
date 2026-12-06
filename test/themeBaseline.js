@@ -17,6 +17,12 @@
 // hlPieces off all of them still draw exactly as at the reference commit. The
 // suggestions cases are still the reference commit's.
 //
+// The vertical layout's hashes (every key with "vertical") alone were made
+// again, from the source of commit 18ff320, which moved the large x-axis
+// letters to between the board and the reserves in vertical layout, after
+// showing that every horizontal hash still matched and that exactly the 120
+// vertical ones changed.
+//
 // The hashes hold only where they were made: PNG bytes depend on the canvas
 // and cairo build and on the font "sans" resolves to, and SVG text is measured
 // through canvas. The fixture records a canary, the hashes of one simple
