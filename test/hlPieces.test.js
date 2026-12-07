@@ -287,3 +287,37 @@ test("a standing stone keeps a third of its width unringed", () => {
     assert.ok(outer - 2 * width >= outer / 3 - 1e-9);
   }
 });
+
+// The squares' highlight: an SVG's count of the primary colour's square
+// highlights is not ours to parse, so compare whole drawings
+const svgOf = (extra) =>
+  TPStoSVGString(options(SPREAD, theme("classic"), extra));
+const pngOf = (extra) =>
+  TPStoCanvas(options(SPREAD, theme("classic"), extra))
+    .toBuffer("image/png")
+    .toString("base64");
+
+test("hlPieces alone outlines the pieces instead of highlighting the squares", () => {
+  for (const draw of [svgOf, pngOf]) {
+    assert.equal(draw({}), draw({ hlSquares: false }));
+    assert.notEqual(draw({}), draw({ hlPieces: false }));
+  }
+});
+
+test("hlSquares given with hlPieces shows both", () => {
+  for (const draw of [svgOf, pngOf]) {
+    for (const on of [true, "true"]) {
+      const both = draw({ hlSquares: on });
+      // not the pieces alone, nor the squares alone
+      assert.notEqual(both, draw({}));
+      assert.notEqual(both, draw({ hlPieces: false, hlSquares: true }));
+    }
+    assert.equal(draw({ hlSquares: undefined }), draw({}));
+  }
+});
+
+test("both highlights survive options sanitized twice", () => {
+  const once = options(SPREAD, theme("classic"), { hlSquares: true });
+  const first = TPStoSVGString(once);
+  assert.equal(TPStoSVGString(once), first);
+});
