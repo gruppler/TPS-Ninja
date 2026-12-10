@@ -14,6 +14,7 @@ const { parseTheme } = require("./parseTheme");
 const { drawHeader } = require("./drawHeader");
 const { drawAxisLabels, createSquareDrawer, drawUnplayedPieces } = require("./drawBoard");
 const { drawAnalysis } = require("./drawAnalysisPNG");
+const { drawArrows } = require("./drawArrowsPNG");
 
 const TPStoCanvas = function (options = {}) {
   sanitizeOptions(options);
@@ -239,6 +240,11 @@ const TPStoCanvas = function (options = {}) {
   // Analysis Suggestions
   if (options.suggestions && isArray(options.suggestions)) {
     drawAnalysis(ctx, options, board, theme, dims);
+  }
+
+  // Drawn arrows
+  if (options.arrows && isArray(options.arrows)) {
+    drawArrows(ctx, options, board, theme, dims);
   }
 
   // Unplayed Pieces

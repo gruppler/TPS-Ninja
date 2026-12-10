@@ -81,6 +81,9 @@ showRoads       [true|false] Show partial roads
 unplayedPieces  [true|false] Show unplayed pieces
 padding         [true|false] Pad the image
 highlighter     [JSON] Square coordinates mapped to color, overrides highlight
+arrows          [JSON] Drawn arrows, each { "from", "to", "color" }, along a
+                rank or file, in untransformed square coordinates
+arrowOpacity    [0-100] Opacity of the drawn arrows (default 75)
 
 name           Filename of exported PNG, defaults to TPS or game result
 player1        Name of Player 1
@@ -168,6 +171,9 @@ padding        [true|false] Pad the image
 boardEvalBar   [true|false] Show evaluation bar in unplayed area
 evaluation     [number] Position evaluation from -100 to 100
 highlighter    [JSON] Square coordinates mapped to color, overrides highlight
+arrows         [JSON] Drawn arrows, each { "from", "to", "color" }, along a
+               rank or file, in untransformed square coordinates
+arrowOpacity   [0-100] Opacity of the drawn arrows (default 75)
 suggestions    [JSON] Array of analysis suggestions to overlay on the board
                Each element can be a PTN string or an object with:
                  ptn|ply       PTN string of the suggested move

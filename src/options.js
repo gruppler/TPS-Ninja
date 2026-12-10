@@ -29,6 +29,8 @@ const defaults = {
   hlSquares: true,
   hlPieces: false,
   highlighter: null,
+  arrows: null,
+  arrowOpacity: 75,
   transform: [0, 0],
   plyIsDone: true,
   font: "sans",
@@ -42,6 +44,34 @@ const defaults = {
   delayAnalysis: false,
   verticalLayout: false,
 };
+
+// Drawn arrows: [{ from, to, color }], or the same as JSON. Squares are
+// coordinates of the untransformed board, so a transform turns the arrows
+// with it. Anything that isn't an arrow is dropped.
+function parseArrows(arrows) {
+  if (isString(arrows)) {
+    try {
+      arrows = JSON.parse(arrows);
+    } catch (err) {
+      throw new Error("Invalid arrows");
+    }
+  }
+  if (!isArray(arrows)) {
+    return null;
+  }
+  const coord = /^[a-h][1-8]$/;
+  arrows = arrows.filter(
+    (arrow) =>
+      arrow &&
+      isString(arrow.from) &&
+      isString(arrow.to) &&
+      coord.test(arrow.from) &&
+      coord.test(arrow.to) &&
+      arrow.from !== arrow.to &&
+      (!arrow.color || isString(arrow.color)),
+  );
+  return arrows.length ? arrows : null;
+}
 
 function sanitizeOptions(options) {
   if (
@@ -64,6 +94,13 @@ function sanitizeOptions(options) {
           console.log(err);
           throw new Error("Invalid highlighter");
         }
+      } else if (key === "arrows") {
+        options[key] = parseArrows(options[key]);
+      } else if (key === "arrowOpacity") {
+        const opacity = Number(options[key]);
+        options[key] = isNaN(opacity)
+          ? defaults[key]
+          : Math.max(0, Math.min(100, opacity));
       } else if (key === "moveNumber" && !isBoolean(options[key])) {
         const number = parseInt(options[key], 10);
         if (isNaN(number)) {

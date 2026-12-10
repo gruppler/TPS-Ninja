@@ -70,8 +70,36 @@ function compositeColors(bgHex, fgHex, fgOpacity) {
   return "#" + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
 }
 
+// Blends a color toward white (positive percent) or black (negative), as
+// Quasar's colors.lighten does in PTN Ninja
+function lighten(color, percent) {
+  const { r, g, b } = hexToRgb(color);
+  const t = percent < 0 ? 0 : 255;
+  const p = Math.abs(percent) / 100;
+  const blend = (c) => Math.round((t - c) * p) + c;
+  return (
+    "#" +
+    (0x1000000 + blend(r) * 0x10000 + blend(g) * 0x100 + blend(b))
+      .toString(16)
+      .slice(1)
+  );
+}
+
+// The outline of a drawn arrow in the given color, as PTN Ninja draws it on
+// the board: lighter around a very dark color, darker around any other
+function annotationBorderColor(color) {
+  try {
+    const l = luminosity(color);
+    return lighten(color, l <= 0.06 ? 35 : l <= 0.4 ? -50 : -35);
+  } catch (error) {
+    return "#000000";
+  }
+}
+
 exports.hexToRgb = hexToRgb;
 exports.luminosity = luminosity;
 exports.isDark = isDark;
 exports.parseHexRgba = parseHexRgba;
 exports.compositeColors = compositeColors;
+exports.lighten = lighten;
+exports.annotationBorderColor = annotationBorderColor;
