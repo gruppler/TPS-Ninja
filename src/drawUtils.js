@@ -230,14 +230,14 @@ export function getFullBands(
 export const getFullLettersBaseline = ({ gap, ink }) => gap / 2 + ink / 2;
 
 // Where an unplayed piece's centre lies in the vertical layout, in px: `along`
-// its player's line, from 0 (its right end, or the panel's middle) to 1 (its
+// its player's line, from 0 (its near end, or the panel's middle) to 1 (its
 // capstones, at the far end; drawUnplayedPieces' ratio), on `stackColor`'s
 // line. Compact: one line, player 1's half to the left of the middle and
 // player 2's to the right. Full (PTN Ninja's Piece.vue unplayedX and
-// unplayedY under Full): each player's line across the panel, its right end
-// to its capstones at the left, player 1's at the panel's top and player
-// 2's three quarters of a square lower, as the horizontal layout's two
-// columns are apart.
+// unplayedY under Full): each player's line across the panel, its left end
+// to its capstones at the right (Craig, 2026-12-10: "They should be on the
+// right side"), player 1's at the panel's top and player 2's three quarters
+// of a square lower, as the horizontal layout's two columns are apart.
 export function getVerticalReserveCentre(
   options,
   size,
@@ -247,7 +247,7 @@ export function getVerticalReserveCentre(
 ) {
   if (isFullLayout(options)) {
     return {
-      x: Math.round(boardLeftX + ((size - 1) * (1 - along) + 0.5) * squareSize),
+      x: Math.round(boardLeftX + ((size - 1) * along + 0.5) * squareSize),
       y: Math.round(panel.y + (0.5 + 0.75 * (stackColor === 2)) * squareSize),
     };
   }

@@ -6,8 +6,9 @@
 // the source of the commit that added the style, and made again from the
 // commit after it, which keeps Compact's band beside the board and the
 // numbers in it, as PTN Ninja's 2D board does, the 3D frame's numbers' band
-// setting only the gap's height. Like themeBaseline.json, its
-// hashes hold only on a machine that renders as the one that made them did;
+// setting only the gap's height; and again from the commit that runs each
+// player's line to its capstones at the right end. Like themeBaseline.json,
+// its hashes hold only on a machine that renders as the one that made them did;
 // the fixture's canary tells.
 import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";

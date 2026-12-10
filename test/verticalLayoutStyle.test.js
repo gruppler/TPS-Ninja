@@ -34,6 +34,8 @@
 // - Each player's reserve in a line of its own across the panel, player 2's
 //   0.75 of a square below player 1's: components/board/Piece.vue:384 and
 //   :437 (`y = 100 + 75 * (this.stackColor === 2)`, in % of a square).
+// - Each line runs from its left end to its capstones at the right (Craig,
+//   2026-12-10: "They should be on the right side").
 //
 // PTN Ninja's frame margin is also bounded by the room round its board in
 // the window (frameBands.js `frameMargin`); an image has no window, so the
@@ -282,6 +284,38 @@ for (const [position, options] of POSITIONS) {
       }
       assert.ok(lines[0.5][1] > lines[0.5][2] + 1, JSON.stringify(lines));
       assert.ok(lines[1.25][2] > lines[1.25][1] + 1, JSON.stringify(lines));
+    });
+
+    test(`Full, ${key}: each line runs to its capstones at the right end`, () => {
+      // Craig, 2026-12-10: "They should be on the right side"
+      const g = geometry(TPStoSVGString({ ...base }));
+      const square = (g.board.right - g.board.left) / size;
+      const { colors } = classic;
+      for (const player of [1, 2]) {
+        const row = player === 1 ? 0.5 : 1.25;
+        const inLine = g.reserve.filter(({ box }) => {
+          const y = (box.top + box.bottom) / 2;
+          return Math.round(((y - g.panel.top) / square) * 4) / 4 === row;
+        });
+        const centre = ({ box }) => (box.left + box.right) / 2;
+        const caps = inLine
+          .filter(({ fill }) => fill === colors[`player${player}special`])
+          .map(centre);
+        const flats = inLine
+          .filter(({ fill }) =>
+            [colors.player1flat, colors.player2flat].includes(fill),
+          )
+          .map(centre);
+        assert.ok(caps.length > 0 && flats.length > 0, `player ${player}`);
+        assert.ok(
+          Math.min(...caps) > Math.max(...flats),
+          `player ${player}: caps ${caps}, flats ${flats}`,
+        );
+        // The capstones end the line half a square from the board's right
+        // edge, and the line starts half a square from its left
+        near(Math.max(...caps), g.board.right - square / 2, 1, "right end");
+        near(Math.min(...flats), g.board.left + square / 2, 1, "left end");
+      }
     });
   }
 
