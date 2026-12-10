@@ -9,7 +9,7 @@ import {
   textSizes,
   getPieceStrokeWidth,
   getReserveGapExtra,
-  getFullBands,
+  getAxisBands,
   getUnplayedHeight,
 } from "./drawUtils.js";
 import { sanitizeOptions } from "./options.js";
@@ -127,21 +127,11 @@ export const TPStoSVGString = function (options = {}) {
   const headerHeight =
     moveNumberRowHeight + flatCounterHeight + turnIndicatorHeight;
 
-  let axisSize =
-    options.axisLabels && !options.axisLabelsSmall
-      ? Math.round(fontSize * 1.5)
-      : 0;
-  // Under the Full vertical layout style, the bands for the large axis labels
-  // between the board and the reserve panel, and the axis size they give
-  const fullBands = getFullBands(options, board, {
+  const { axisSize, fullBands } = getAxisBands(options, board, {
     fontSize,
     squareSize,
     padding,
-    axisSize,
   });
-  if (fullBands) {
-    axisSize = fullBands.axisSize;
-  }
 
   const counterRadius = Math.round(flatCounterHeight / 4);
   const boardRadius = Math.round(squareSize / 10);

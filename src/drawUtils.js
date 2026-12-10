@@ -45,19 +45,11 @@ export function computeCanvasDimensions(pieceSize, board, options, theme) {
   const headerHeight =
     moveNumberRowHeight + flatCounterHeight + turnIndicatorHeight;
 
-  let axisSize =
-    options.axisLabels && !options.axisLabelsSmall
-      ? Math.round(fontSize * 1.5)
-      : 0;
-  const fullBands = getFullBands(options, board, {
+  const { axisSize, fullBands } = getAxisBands(options, board, {
     fontSize,
     squareSize,
     padding,
-    axisSize,
   });
-  if (fullBands) {
-    axisSize = fullBands.axisSize;
-  }
 
   const boardSize = squareSize * board.size;
   const unplayedWidth =
@@ -160,29 +152,51 @@ function measureLabel(font, text) {
   return measureContext.measureText(text);
 }
 
+// How wide the column of the large axis labels beside the board is (the
+// image's axis size; under the board too, where no reserve lies between):
+// 1.5 em (PTN Ninja's boardSize.js AXIS), or none. In either vertical layout
+// style: under Full, PTN Ninja's 2D board keeps its numbers' column as
+// Compact has it. With it, `fullBands` (getFullBands), or null.
+export function getAxisBands(
+  options,
+  board,
+  { fontSize, squareSize, padding },
+) {
+  const axisSize =
+    options.axisLabels && !options.axisLabelsSmall
+      ? Math.round(fontSize * 1.5)
+      : 0;
+  return {
+    axisSize,
+    fullBands: getFullBands(options, board, {
+      fontSize,
+      squareSize,
+      padding,
+      axisSize,
+    }),
+  };
+}
+
 // Under Full, with the large axis labels between the board and the panel
-// (the reserve under the board): the bands that hold them, in px, worked out
-// as PTN Ninja works out its 3D board's frame, which the 2D board under Full
-// takes its gap from (utils/frameBands.js's even, rankMargin and settled;
-// scene3d/layout.js's withLabels and frameLabels). Null for any other layout.
-// - `band`: how wide the numbers' band is, from the image's edge to the
-//   board: their column (the axis size) and as much past it as lies between
-//   the widest number and the board, but no more than the frame's margin.
-//   Without the padding, the column alone.
-// - `gap`: the gap between the board and the panel: as tall as that band is
-//   wide (Craig, 2026-12-07: "Grow letters' gap"), never less than the
-//   compact gap with the padding (2 em).
-// - `axisSize`: what the image takes as its axis size, so that the band less
-//   the padding lies beside the board.
-// - `rankWidth`: the widest number's line, whose box is centred in the band
-//   (frameLabels), so that it has as much space on either side.
-// - `ink`: how tall a letter with an ascender is, from its top to its
-//   baseline (utils/letterInk.js): the letters in the gap are centred by it,
-//   as much space above their ink as below (Craig, 2026-12-09).
+// (the reserve under the board), the gap between the two, in px, as PTN
+// Ninja's 2D board has it under Full: the gap its 3D board has there, which
+// is as tall as the 3D frame's band for the numbers is wide (Craig,
+// 2026-12-07: "Grow letters' gap"; utils/frameBands.js's settled and
+// gapExtra, Board.vue's ownGapFrame). That band is the numbers' column (the
+// axis size) and as much frame past it as lies between the widest number's
+// line and the board, trimmed to the frame's margin, but no narrower than
+// the margin less the column (frameBands.js's even and rankMargin;
+// scene3d/layout.js's withLabels). The gap is never less than the 2D
+// board's own, 2 em. The band is the gap's height alone: the 2D board, and
+// so the image, keeps its numbers' column and their place in it.
+// Null for any other layout. `ink`: how tall a letter with an ascender is,
+// from its top to its baseline (utils/letterInk.js): the letters in the gap
+// are centred by it, as much space above their ink as below (Craig,
+// 2026-12-09).
 export function getFullBands(
   options,
   board,
-  { fontSize, squareSize, padding, axisSize },
+  { fontSize, squareSize, axisSize },
 ) {
   if (!isFullLayout(options) || !options.unplayedPieces || !axisSize) {
     return null;
@@ -201,14 +215,11 @@ export function getFullBands(
     Math.min(column - rankWidth, margin),
     margin - column,
   );
-  const frameBand = Math.round(column + beside);
-  const band = padding ? frameBand : column;
-  const gap = Math.max(frameBand, Math.round(fontSize * FULL_GAP_EM));
   return {
-    band,
-    gap,
-    axisSize: band - padding,
-    rankWidth,
+    gap: Math.max(
+      Math.round(column + beside),
+      Math.round(fontSize * FULL_GAP_EM),
+    ),
     ink: measureLabel(font, "b").actualBoundingBoxAscent,
   };
 }
@@ -218,21 +229,37 @@ export function getFullBands(
 // ink is in the middle (PTN Ninja's Board.vue .x-axis strut; labels.js paint)
 export const getFullLettersBaseline = ({ gap, ink }) => gap / 2 + ink / 2;
 
-// Under Full, where the numbers start, from the image's left edge: the
-// widest one's line in the middle of their band (scene3d/layout.js's
-// frameLabels), the others starting where it does
-export const getFullNumbersX = ({ band, rankWidth }) => (band - rankWidth) / 2;
-
-// Under Full, where a reserve piece's centre lies in the panel, in squares
-// from its top-left corner (PTN Ninja's Piece.vue unplayedX and unplayedY
-// under Full): `along` its player's line, from 0 (its right end) to 1 (its
-// capstones, at the left end; drawUnplayedPieces' ratio); player 1's line at
-// the panel's top, player 2's three quarters of a square lower, as the
-// horizontal layout's two columns are apart
-export const getFullReservePlace = (along, stackColor, size) => ({
-  x: (size - 1) * (1 - along) + 0.5,
-  y: 0.5 + 0.75 * (stackColor === 2),
-});
+// Where an unplayed piece's centre lies in the vertical layout, in px: `along`
+// its player's line, from 0 (its right end, or the panel's middle) to 1 (its
+// capstones, at the far end; drawUnplayedPieces' ratio), on `stackColor`'s
+// line. Compact: one line, player 1's half to the left of the middle and
+// player 2's to the right. Full (PTN Ninja's Piece.vue unplayedX and
+// unplayedY under Full): each player's line across the panel, its right end
+// to its capstones at the left, player 1's at the panel's top and player
+// 2's three quarters of a square lower, as the horizontal layout's two
+// columns are apart.
+export function getVerticalReserveCentre(
+  options,
+  size,
+  along,
+  stackColor,
+  { squareSize, boardLeftX, panel, unplayedHeight },
+) {
+  if (isFullLayout(options)) {
+    return {
+      x: Math.round(boardLeftX + ((size - 1) * (1 - along) + 0.5) * squareSize),
+      y: Math.round(panel.y + (0.5 + 0.75 * (stackColor === 2)) * squareSize),
+    };
+  }
+  const scale = size / 2 - 1 + 0.125;
+  const xBase = scale * along;
+  const xInSquares =
+    stackColor === 1 ? scale - xBase : size / 2 - 0.125 + xBase;
+  return {
+    x: Math.round(boardLeftX + xInSquares * squareSize + squareSize / 2),
+    y: Math.round(panel.y + unplayedHeight / 2),
+  };
+}
 
 // Where the letters in that gap are centred, below the board's bottom edge:
 // the gap's middle, which centres their line box, as the row numbers are

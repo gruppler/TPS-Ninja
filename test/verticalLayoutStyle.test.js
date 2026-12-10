@@ -9,25 +9,28 @@
 //   components/board/boardSize.js:18 `UNPLAYED = 1.75`, which
 //   components/board/Board.vue:923 gives the panel under Full
 //   (`reserveDepth`: `this.board3D || this.fullLayout ? UNPLAYED : 1`).
-// - The numbers' column is 1.5 em: components/board/boardSize.js:17
-//   `AXIS = 1.5` (the image's axis size, round(1.5 em)).
-// - The numbers' band is that column and as much past it as lies between
-//   the widest number and the board, trimmed to the frame's margin, but no
-//   narrower than the margin less the column: utils/frameBands.js:34 `even`
-//   and :40 `rankMargin`, as scene3d/layout.js:329 `withLabels` has it
-//   (`beside = even(margin, left, left - rank)`). The margin is 0.3 of a
-//   square: scene3d/dimensions.js:46 `FRAME_MARGIN = 0.3`.
+// - The numbers' column is 1.5 em, under Full as under Compact:
+//   components/board/boardSize.js:17 `AXIS = 1.5` (the image's axis size,
+//   round(1.5 em)), the 2D board's `.y-axis` column (Board.vue:4851
+//   `width: calc(#{$axis-size} * ...)`), which `.layout-full` leaves alone.
+//   So the image's band beside the board, and the numbers in it, are
+//   Compact's.
 // - The gap between the board and the panel (the letters' band) is as tall
-//   as the numbers' band is wide, never less than the 2D board's own 2 em:
-//   utils/frameBands.js:56 `settled` (its extra on top of the 2 em, solved
-//   for the gap reaching the band), components/board/Board.vue:356
-//   `GAP_EM = 2` and :4434 `$gap-rows: 2`.
+//   as the 3D board's frame band for the numbers is wide, never less than
+//   the 2D board's own 2 em: utils/frameBands.js:56 `settled` (its extra on
+//   top of the 2 em, solved for the gap reaching the band; Board.vue:932
+//   `ownGapFrame`), components/board/Board.vue:356 `GAP_EM = 2` and :4434
+//   `$gap-rows: 2`. That frame band is the column and as much past it as
+//   lies between the widest number and the board, trimmed to the frame's
+//   margin, but no narrower than the margin less the column:
+//   utils/frameBands.js:34 `even` and :40 `rankMargin`, as
+//   scene3d/layout.js:329 `withLabels` has it (`beside = even(margin, left,
+//   left - rank)`). The margin is 0.3 of a square: scene3d/dimensions.js:46
+//   `FRAME_MARGIN = 0.3`. It sets the gap's height only.
 // - The letters are centred in the gap by their ink: the baseline half a
 //   letter-with-an-ascender's height below the gap's middle:
 //   utils/letterInk.js:13 (the ink of "b") and components/board/Board.vue:4820
 //   (the strut `calc(0.5em + var(--axis-ink) * 0.5em)` under the middle).
-// - The widest number's line is centred in its band:
-//   scene3d/layout.js:707 (`bounds.x0 - short / 2`).
 // - Each player's reserve in a line of its own across the panel, player 2's
 //   0.75 of a square below player 1's: components/board/Piece.vue:384 and
 //   :437 (`y = 100 + 75 * (this.stackColor === 2)`, in % of a square).
@@ -195,23 +198,26 @@ for (const [position, options] of POSITIONS) {
       assert.equal(g.panel.right, g.board.right);
       // The gap, which is the letters' band
       near((g.panel.top - g.board.bottom) / square, want.gap, px, "gap");
-      // The numbers' band, from the image's edge to the board: the band
-      // with the padding, the column alone without it
-      near(
-        g.board.left / square,
-        padding ? want.band : want.column,
-        px,
-        "numbers' band",
-      );
+      // The band beside the board, from the image's edge: the padding and
+      // the numbers' 1.5 em column, as under Compact
+      near(g.board.left / square, pad / square + want.column, px / 2, "band");
       // The rest of the image keeps its padding
       assert.equal(g.board.top, pad);
       assert.equal(g.width, g.board.right + pad);
       assert.equal(g.height, g.panel.bottom + pad);
-      // The widest number's line is in the middle of its band
+      // The numbers where Compact has them: centred in the band with the
+      // padding, at the image's edge without it
+      assert.equal(g.digits.length, size);
       for (const digit of g.digits) {
-        assert.equal(digit["text-anchor"], "start");
-        near(+digit.x, (g.board.left - want.rank * square) / 2, 0.01, "x");
+        assert.equal(digit["text-anchor"], padding ? "middle" : "start");
+        assert.equal(+digit.x, padding ? g.board.left / 2 : 0);
       }
+      const compact = geometry(
+        TPStoSVGString({ ...base, verticalLayoutStyle: "compact" }),
+      );
+      assert.deepEqual(g.digits, compact.digits);
+      assert.equal(g.width, compact.width);
+      assert.equal(g.board.left, compact.board.left);
     });
 
     test(`Full, ${key}: the letters' ink is in the middle of the gap`, () => {
@@ -289,13 +295,15 @@ for (const [position, options] of POSITIONS) {
       geom.texts.find(({ text }) => /^\d+\.$/.test(text));
     assert.equal(+number(g).y, +number(compact).y);
     assert.equal(+number(g).x, (g.board.left + g.board.right) / 2);
-    // The board lies as far under the image's top
+    // The board lies where it does under Compact
     assert.equal(g.board.top, compact.board.top);
+    assert.equal(g.board.left, compact.board.left);
+    assert.equal(+number(g).x, +number(compact).x);
   });
 
   test(`Full, ${position}: the analysis follows the board`, () => {
     // What the suggestions draw, in PNG: the same pixels as under Compact,
-    // as far to the right as the board lies
+    // as far to the right as the board lies (which is not at all)
     const box = (style) => {
       const opts = { ...options, ...style, ...BARE, boardEvalBar: false };
       const a = TPStoCanvas({ ...opts, suggestions: ["Cd2", "b3>"] });
@@ -323,6 +331,7 @@ for (const [position, options] of POSITIONS) {
       geometry(TPStoSVGString({ ...options, ...style, ...BARE })).board.left;
     const compact = { verticalLayout: true };
     const shift = left(FULL) - left(compact);
+    assert.equal(shift, 0);
     const full = box(FULL);
     const was = box(compact);
     assert.ok(was.right > was.left);

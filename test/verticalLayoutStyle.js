@@ -3,7 +3,10 @@
 // Full. Compact, the default, is themeBaseline's and axisBetweenReserves's.
 //
 // verticalLayoutStyle.json was made (node test/verticalLayoutStyle.js) from
-// the source of the commit that added the style. Like themeBaseline.json, its
+// the source of the commit that added the style, and made again from the
+// commit after it, which keeps Compact's band beside the board and the
+// numbers in it, as PTN Ninja's 2D board does, the 3D frame's numbers' band
+// setting only the gap's height. Like themeBaseline.json, its
 // hashes hold only on a machine that renders as the one that made them did;
 // the fixture's canary tells.
 import { createHash } from "node:crypto";

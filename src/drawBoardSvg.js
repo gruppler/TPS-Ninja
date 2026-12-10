@@ -1,12 +1,12 @@
 import {
+  getAxisLabels,
   getFullLettersBaseline,
-  getFullNumbersX,
-  getFullReservePlace,
   getPieceRing,
   getStackOffset,
   getReserveGap,
   getReserveLettersY,
   getUnplayedPanelRect,
+  getVerticalReserveCentre,
   isFullLayout,
   withAlpha,
 } from "./drawUtils.js";
@@ -34,20 +34,7 @@ export function drawAxisLabelsSvg(
     fullBands,
   },
 ) {
-  let cols = "abcdefgh".substring(0, board.size).split("");
-  let rows = "12345678".substring(0, board.size).split("");
-  const yAxis = options.transform[0] % 2 ? cols : rows;
-  if (options.transform[0] === 1 || options.transform[0] === 2) {
-    yAxis.reverse();
-  }
-  const xAxis = options.transform[0] % 2 ? rows : cols;
-  if (
-    options.transform[1]
-      ? options.transform[0] === 0 || options.transform[0] === 1
-      : options.transform[0] === 2 || options.transform[0] === 3
-  ) {
-    xAxis.reverse();
-  }
+  const { xAxis, yAxis } = getAxisLabels(options, board.size);
 
   // Draw large axis labels
   if (!options.axisLabelsSmall) {
@@ -97,11 +84,7 @@ export function drawAxisLabelsSvg(
       );
       // Y axis (left)
       svg.text(
-        fullBands
-          ? getFullNumbersX(fullBands)
-          : padding
-            ? (axisSize + padding) / 2
-            : 0,
+        padding ? (axisSize + padding) / 2 : 0,
         padding +
           headerHeight +
           squareSize * (board.size - i - 1) +
@@ -111,7 +94,7 @@ export function drawAxisLabelsSvg(
           fill: fillColor,
           fontSize,
           fontFamily: options.font,
-          textAnchor: padding && !fullBands ? "middle" : "start",
+          textAnchor: padding ? "middle" : "start",
           dy: "0.35em",
           filter: filterId,
         },
@@ -790,9 +773,7 @@ export function drawUnplayedPiecesSvg(
   if (options.verticalLayout) {
     const isDBS = options.opening === "double black stack";
     const panel = getUnplayedPanelRect(options, dims);
-    const panelCenterY = Math.round(panel.y + unplayedHeight / 2);
     const boardLeftX = padding + axisSize;
-    const scale = board.size / 2 - 1 + 0.125;
     // Under the Full vertical layout style, each player's pieces in a line
     // of their own across the panel
     const full = isFullLayout(options);
@@ -834,23 +815,20 @@ export function drawUnplayedPiecesSvg(
             ratio = (totalSC - stackIndex - capsSC - 1 + dbsX) / denom;
           }
           ratio = Math.max(0, Math.min(1, ratio));
-          const xBase = scale * ratio;
-          let xInSquares;
-          if (stackColor === 1) {
-            xInSquares = scale - xBase;
-          } else {
-            xInSquares = board.size / 2 - 0.125 + xBase;
-          }
-          let cx = Math.round(
-            boardLeftX + xInSquares * squareSize + squareSize / 2,
+          const centre = getVerticalReserveCentre(
+            options,
+            board.size,
+            ratio,
+            stackColor,
+            { squareSize, boardLeftX, panel, unplayedHeight },
           );
-          let cy = panelCenterY;
-          if (full) {
-            const place = getFullReservePlace(ratio, stackColor, board.size);
-            cx = Math.round(boardLeftX + place.x * squareSize);
-            cy = Math.round(panel.y + place.y * squareSize);
-          }
-          allPiecesToDraw.push({ piece, cx, cy, ratio, stackColor });
+          allPiecesToDraw.push({
+            piece,
+            cx: centre.x,
+            cy: centre.y,
+            ratio,
+            stackColor,
+          });
         });
       });
     });
