@@ -9,6 +9,8 @@ import {
   computeCanvasDimensions,
   getPieceStrokeWidth,
   getReserveGapExtra,
+  getFullBands,
+  getUnplayedHeight,
 } from "./drawUtils.js";
 import { sanitizeOptions } from "./options.js";
 import { parseTheme } from "./parseTheme.js";
@@ -118,10 +120,21 @@ export const TPStoCanvas = function (options = {}) {
   const headerHeight =
     moveNumberRowHeight + flatCounterHeight + turnIndicatorHeight;
 
-  const axisSize =
+  let axisSize =
     options.axisLabels && !options.axisLabelsSmall
       ? Math.round(fontSize * 1.5)
       : 0;
+  // Under the Full vertical layout style, the bands for the large axis labels
+  // between the board and the reserve panel, and the axis size they give
+  const fullBands = getFullBands(options, board, {
+    fontSize,
+    squareSize,
+    padding,
+    axisSize,
+  });
+  if (fullBands) {
+    axisSize = fullBands.axisSize;
+  }
 
   const counterRadius = Math.round(flatCounterHeight / 4);
   const boardRadius = Math.round(squareSize / 10);
@@ -130,8 +143,7 @@ export const TPStoCanvas = function (options = {}) {
     options.unplayedPieces && !options.verticalLayout
       ? Math.round(squareSize * 1.75)
       : 0;
-  const unplayedHeight =
-    options.unplayedPieces && options.verticalLayout ? squareSize : 0;
+  const unplayedHeight = getUnplayedHeight(options, squareSize);
 
   const canvasWidth = unplayedWidth + axisSize + boardSize + padding * 2;
   const canvasHeight =
@@ -139,7 +151,7 @@ export const TPStoCanvas = function (options = {}) {
     axisSize +
     boardSize +
     unplayedHeight +
-    getReserveGapExtra(options, { axisSize, padding }) +
+    getReserveGapExtra(options, { axisSize, padding, fullBands }) +
     padding * 2;
 
   if (options.transparent) {
@@ -172,6 +184,7 @@ export const TPStoCanvas = function (options = {}) {
     boardSize,
     unplayedWidth,
     unplayedHeight,
+    fullBands,
     squareRadius: 0,
     squareMargin: 0,
   };

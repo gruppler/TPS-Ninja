@@ -196,6 +196,12 @@ komi            [half-integer] Bonus points awarded to Player 2
 opening         [swap|no-swap] Opening variations
 showRoads       [true|false] Show partial roads
 unplayedPieces  [true|false] Show unplayed pieces
+verticalLayout  [true|false] Put the unplayed pieces below the board instead of beside it
+verticalLayoutStyle [compact|full] How the vertical layout is laid out (default compact)
+                compact: the unplayed pieces in one line, in a panel a square deep
+                full: as PTN Ninja's Full style, each player's unplayed pieces in
+                  a line of their own, in a panel 1.75 squares deep, with the
+                  gap above it as tall as the coordinate numbers' band is wide
 padding         [true|false] Pad the image
 highlighter     [JSON] Square coordinates mapped to color, overrides highlight
 suggestions     [JSON] Array of analysis suggestions to overlay on the board
@@ -292,6 +298,12 @@ komi           [half-integer] Bonus points awarded to Player 2
 opening        [swap|no-swap] Opening variations
 showRoads      [true|false] Show partial roads
 unplayedPieces [true|false] Show unplayed pieces
+verticalLayout [true|false] Put the unplayed pieces below the board instead of beside it
+verticalLayoutStyle [compact|full] How the vertical layout is laid out (default compact)
+               compact: the unplayed pieces in one line, in a panel a square deep
+               full: as PTN Ninja's Full style, each player's unplayed pieces in
+                 a line of their own, in a panel 1.75 squares deep, with the
+                 gap above it as tall as the coordinate numbers' band is wide
 padding        [true|false] Pad the image
 boardEvalBar   [true|false] Show evaluation bar in unplayed area
 evaluation     [number] Position evaluation from -100 to 100

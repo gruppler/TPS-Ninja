@@ -1,3 +1,4 @@
+import { createCanvas } from "canvas";
 import { transformBoardXY } from "./boardTransform.js";
 
 export const pieceSizes = {
@@ -44,18 +45,26 @@ export function computeCanvasDimensions(pieceSize, board, options, theme) {
   const headerHeight =
     moveNumberRowHeight + flatCounterHeight + turnIndicatorHeight;
 
-  const axisSize =
+  let axisSize =
     options.axisLabels && !options.axisLabelsSmall
       ? Math.round(fontSize * 1.5)
       : 0;
+  const fullBands = getFullBands(options, board, {
+    fontSize,
+    squareSize,
+    padding,
+    axisSize,
+  });
+  if (fullBands) {
+    axisSize = fullBands.axisSize;
+  }
 
   const boardSize = squareSize * board.size;
   const unplayedWidth =
     options.unplayedPieces && !options.verticalLayout
       ? Math.round(squareSize * 1.75)
       : 0;
-  const unplayedHeight =
-    options.unplayedPieces && options.verticalLayout ? squareSize : 0;
+  const unplayedHeight = getUnplayedHeight(options, squareSize);
 
   const width = unplayedWidth + axisSize + boardSize + padding * 2;
   const height =
@@ -63,7 +72,7 @@ export function computeCanvasDimensions(pieceSize, board, options, theme) {
     axisSize +
     boardSize +
     unplayedHeight +
-    getReserveGapExtra(options, { axisSize, padding }) +
+    getReserveGapExtra(options, { axisSize, padding, fullBands }) +
     padding * 2;
 
   return { width, height };
@@ -71,18 +80,159 @@ export function computeCanvasDimensions(pieceSize, board, options, theme) {
 
 // The gap between the board's bottom edge and the reserve panel's top edge,
 // where the large x-axis letters sit between them (vertical layout, reserves):
-// the letters' height and the padding. Zero where the panel joins the board.
-export function getReserveGap(options, { axisSize, padding }) {
+// the letters' height and the padding, or under the Full vertical layout
+// style, its own (getFullBands). Zero where the panel joins the board.
+export function getReserveGap(options, { axisSize, padding, fullBands }) {
+  if (fullBands) {
+    return fullBands.gap;
+  }
   return options.verticalLayout && options.unplayedPieces && axisSize
     ? axisSize + padding
     : 0;
 }
 
 // How much taller the gap makes the image than the letters' height alone
-export function getReserveGapExtra(options, { axisSize, padding }) {
-  const gap = getReserveGap(options, { axisSize, padding });
+export function getReserveGapExtra(options, { axisSize, padding, fullBands }) {
+  const gap = getReserveGap(options, { axisSize, padding, fullBands });
   return gap ? gap - axisSize : 0;
 }
+
+// The vertical layout's two styles, as PTN Ninja's Vertical Layout Style
+// names them: "compact", the panel a square deep and the gap above it the
+// letters' height and the padding; and "full", which lays the image out as
+// PTN Ninja's 2D board does under Full (Board.vue's fullLayout), the way its
+// 3D board is laid out. Either applies only to the vertical layout.
+export const isFullLayout = (options) =>
+  Boolean(options.verticalLayout && options.verticalLayoutStyle === "full");
+
+// Full's proportions, from PTN Ninja (paths under its src/):
+// - the panel under the board, in squares: components/board/boardSize.js's
+//   UNPLAYED, which Board.vue's reserveDepth gives the panel under Full
+export const FULL_RESERVE_DEPTH = 1.75;
+// - how far the 3D board's frame reaches past the board, in squares:
+//   scene3d/dimensions.js's FRAME_MARGIN, which bounds the numbers' band
+//   (utils/frameBands.js's rankMargin and even; scene3d/layout.js's
+//   withLabels)
+export const FULL_FRAME_MARGIN = 0.3;
+// - the least gap between the board and the panel, in ems: Board.vue's
+//   $gap-rows, the 2D board's own gap, which Full only ever makes taller
+//   (utils/frameBands.js's settled)
+export const FULL_GAP_EM = 2;
+
+// How deep the panel under the board is, in px: a square, or Full's
+export function getUnplayedHeight(options, squareSize) {
+  if (!options.unplayedPieces || !options.verticalLayout) {
+    return 0;
+  }
+  return isFullLayout(options)
+    ? Math.round(squareSize * FULL_RESERVE_DEPTH)
+    : squareSize;
+}
+
+// The axis labels, as the board's transform orders them: the letters (or
+// numbers) under the board, and the numbers (or letters) beside it
+export function getAxisLabels(options, size) {
+  const cols = "abcdefgh".substring(0, size).split("");
+  const rows = "12345678".substring(0, size).split("");
+  const yAxis = options.transform[0] % 2 ? cols : rows;
+  if (options.transform[0] === 1 || options.transform[0] === 2) {
+    yAxis.reverse();
+  }
+  const xAxis = options.transform[0] % 2 ? rows : cols;
+  if (
+    options.transform[1]
+      ? options.transform[0] === 0 || options.transform[0] === 1
+      : options.transform[0] === 2 || options.transform[0] === 3
+  ) {
+    xAxis.reverse();
+  }
+  return { xAxis, yAxis };
+}
+
+// Text measured in the labels' font, as both renderers draw it (SvgBuilder
+// measures through node-canvas too)
+let measureContext = null;
+function measureLabel(font, text) {
+  if (!measureContext) {
+    measureContext = createCanvas(1, 1).getContext("2d");
+  }
+  measureContext.font = font;
+  return measureContext.measureText(text);
+}
+
+// Under Full, with the large axis labels between the board and the panel
+// (the reserve under the board): the bands that hold them, in px, worked out
+// as PTN Ninja works out its 3D board's frame, which the 2D board under Full
+// takes its gap from (utils/frameBands.js's even, rankMargin and settled;
+// scene3d/layout.js's withLabels and frameLabels). Null for any other layout.
+// - `band`: how wide the numbers' band is, from the image's edge to the
+//   board: their column (the axis size) and as much past it as lies between
+//   the widest number and the board, but no more than the frame's margin.
+//   Without the padding, the column alone.
+// - `gap`: the gap between the board and the panel: as tall as that band is
+//   wide (Craig, 2026-12-07: "Grow letters' gap"), never less than the
+//   compact gap with the padding (2 em).
+// - `axisSize`: what the image takes as its axis size, so that the band less
+//   the padding lies beside the board.
+// - `rankWidth`: the widest number's line, whose box is centred in the band
+//   (frameLabels), so that it has as much space on either side.
+// - `ink`: how tall a letter with an ascender is, from its top to its
+//   baseline (utils/letterInk.js): the letters in the gap are centred by it,
+//   as much space above their ink as below (Craig, 2026-12-09).
+export function getFullBands(
+  options,
+  board,
+  { fontSize, squareSize, padding, axisSize },
+) {
+  if (!isFullLayout(options) || !options.unplayedPieces || !axisSize) {
+    return null;
+  }
+  const font = `${fontSize}px ${options.font}`;
+  const { yAxis } = getAxisLabels(options, board.size);
+  const rankWidth = Math.max(
+    ...yAxis.map((text) => measureLabel(font, text).width),
+  );
+  const column = axisSize;
+  const margin = FULL_FRAME_MARGIN * squareSize;
+  // (even: the frame past the column, as much as between the numbers and
+  // the board, trimmed to the margin, but no narrower than a band with no
+  // numbers would leave)
+  const beside = Math.max(
+    Math.min(column - rankWidth, margin),
+    margin - column,
+  );
+  const frameBand = Math.round(column + beside);
+  const band = padding ? frameBand : column;
+  const gap = Math.max(frameBand, Math.round(fontSize * FULL_GAP_EM));
+  return {
+    band,
+    gap,
+    axisSize: band - padding,
+    rankWidth,
+    ink: measureLabel(font, "b").actualBoundingBoxAscent,
+  };
+}
+
+// Under Full, the letters' baseline below the board's bottom edge: half the
+// height of a letter with an ascender below the gap's middle, so that its
+// ink is in the middle (PTN Ninja's Board.vue .x-axis strut; labels.js paint)
+export const getFullLettersBaseline = ({ gap, ink }) => gap / 2 + ink / 2;
+
+// Under Full, where the numbers start, from the image's left edge: the
+// widest one's line in the middle of their band (scene3d/layout.js's
+// frameLabels), the others starting where it does
+export const getFullNumbersX = ({ band, rankWidth }) => (band - rankWidth) / 2;
+
+// Under Full, where a reserve piece's centre lies in the panel, in squares
+// from its top-left corner (PTN Ninja's Piece.vue unplayedX and unplayedY
+// under Full): `along` its player's line, from 0 (its right end) to 1 (its
+// capstones, at the left end; drawUnplayedPieces' ratio); player 1's line at
+// the panel's top, player 2's three quarters of a square lower, as the
+// horizontal layout's two columns are apart
+export const getFullReservePlace = (along, stackColor, size) => ({
+  x: (size - 1) * (1 - along) + 0.5,
+  y: 0.5 + 0.75 * (stackColor === 2),
+});
 
 // Where the letters in that gap are centred, below the board's bottom edge:
 // the gap's middle, which centres their line box, as the row numbers are
@@ -105,6 +255,7 @@ export function getUnplayedPanelRect(
     boardRadius,
     unplayedWidth,
     unplayedHeight,
+    fullBands,
   },
 ) {
   if (!options.verticalLayout) {
@@ -124,7 +275,7 @@ export function getUnplayedPanelRect(
       padding +
       headerHeight +
       boardSize +
-      getReserveGap(options, { axisSize, padding }),
+      getReserveGap(options, { axisSize, padding, fullBands }),
     width: boardSize,
     height: unplayedHeight,
     corners: joined

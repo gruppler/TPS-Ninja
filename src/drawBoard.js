@@ -1,9 +1,13 @@
 import {
+  getFullLettersBaseline,
+  getFullNumbersX,
+  getFullReservePlace,
   getPieceRing,
   getReserveGap,
   getReserveLettersY,
   getStackOffset,
   getUnplayedPanelRect,
+  isFullLayout,
   roundRect,
   withAlpha,
 } from "./drawUtils.js";
@@ -21,7 +25,15 @@ export function drawAxisLabels(
   options,
   board,
   theme,
-  { fontSize, squareSize, padding, axisSize, headerHeight, boardSize },
+  {
+    fontSize,
+    squareSize,
+    padding,
+    axisSize,
+    headerHeight,
+    boardSize,
+    fullBands,
+  },
 ) {
   let cols = "abcdefgh".substring(0, board.size).split("");
   let rows = "12345678".substring(0, board.size).split("");
@@ -54,19 +66,25 @@ export function drawAxisLabels(
         : theme.colors.textDark;
     // Column labels sit directly under the board. In vertical layout the
     // reserves panel is below them, and they're centred in the gap between
-    const gap = getReserveGap(options, { axisSize, padding });
+    const gap = getReserveGap(options, { axisSize, padding, fullBands });
     const colLabelY =
       padding +
       headerHeight +
       boardSize +
-      (gap
-        ? getReserveLettersY(options, { axisSize, padding })
-        : padding
-          ? (axisSize + padding) / 2
-          : axisSize);
+      (fullBands
+        ? getFullLettersBaseline(fullBands)
+        : gap
+          ? getReserveLettersY(options, { axisSize, padding })
+          : padding
+            ? (axisSize + padding) / 2
+            : axisSize);
     for (let i = 0; i < board.size; i++) {
       const coord = [xAxis[i], yAxis[i]];
-      ctx.textBaseline = padding || gap ? "middle" : "bottom";
+      ctx.textBaseline = fullBands
+        ? "alphabetic"
+        : padding || gap
+          ? "middle"
+          : "bottom";
       ctx.textAlign = "center";
       ctx.fillText(
         coord[0],
@@ -74,10 +92,14 @@ export function drawAxisLabels(
         colLabelY,
       );
       ctx.textBaseline = "middle";
-      ctx.textAlign = padding ? "center" : "left";
+      ctx.textAlign = padding && !fullBands ? "center" : "left";
       ctx.fillText(
         coord[1],
-        padding ? (axisSize + padding) / 2 : 0,
+        fullBands
+          ? getFullNumbersX(fullBands)
+          : padding
+            ? (axisSize + padding) / 2
+            : 0,
         padding +
           headerHeight +
           squareSize * (board.size - i - 1) +
@@ -625,6 +647,9 @@ export function drawUnplayedPieces(
     const panelCenterY = Math.round(panel.y + unplayedHeight / 2);
     const boardLeftX = padding + axisSize;
     const scale = board.size / 2 - 1 + 0.125;
+    // Under the Full vertical layout style, each player's pieces in a line
+    // of their own across the panel
+    const full = isFullLayout(options);
 
     // Collect all pieces in draw order (outermost first = behind, innermost last = front)
     const allPiecesToDraw = [];
@@ -673,16 +698,27 @@ export function drawUnplayedPieces(
           } else {
             xInSquares = board.size / 2 - 0.125 + xBase;
           }
-          const xPixel = Math.round(
+          let xPixel = Math.round(
             boardLeftX + xInSquares * squareSize + squareSize / 2,
           );
-          allPiecesToDraw.push({ piece, xPixel, ratio });
+          let yPixel = panelCenterY;
+          if (full) {
+            const place = getFullReservePlace(ratio, stackColor, board.size);
+            xPixel = Math.round(boardLeftX + place.x * squareSize);
+            yPixel = Math.round(panel.y + place.y * squareSize);
+          }
+          allPiecesToDraw.push({ piece, xPixel, yPixel, ratio, stackColor });
         });
       });
     });
 
     // Sort ascending so innermost (ratio=0) are drawn first (behind) and cap/outermost (ratio=1) last (on top)
-    allPiecesToDraw.sort((a, b) => a.ratio - b.ratio);
+    // (under Full, player 1's line first, behind player 2's)
+    allPiecesToDraw.sort((a, b) =>
+      full && a.stackColor !== b.stackColor
+        ? a.stackColor - b.stackColor
+        : a.ratio - b.ratio,
+    );
 
     // The ring on the pieces a placement not yet done will take
     const ring = getPieceRing(
@@ -692,9 +728,9 @@ export function drawUnplayedPieces(
       dims.wallSize,
     ).piece;
 
-    allPiecesToDraw.forEach(({ piece, xPixel }) => {
+    allPiecesToDraw.forEach(({ piece, xPixel, yPixel }) => {
       ctx.save();
-      ctx.translate(xPixel, panelCenterY);
+      ctx.translate(xPixel, yPixel);
       const type = getPieceType(piece);
       const isRinged = hlPieces.includes(piece);
       // The piece's shape, shrunk by `inset` on every side
