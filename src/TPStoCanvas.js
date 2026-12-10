@@ -18,6 +18,7 @@ import {
   drawUnplayedPieces,
 } from "./drawBoard.js";
 import { drawAnalysis } from "./drawAnalysisPNG.js";
+import { drawArrows } from "./drawArrowsPNG.js";
 
 export const TPStoCanvas = function (options = {}) {
   sanitizeOptions(options);
@@ -237,6 +238,11 @@ export const TPStoCanvas = function (options = {}) {
   // Analysis Suggestions
   if (options.suggestions && isArray(options.suggestions)) {
     drawAnalysis(ctx, options, board, theme, dims);
+  }
+
+  // Drawn arrows
+  if (options.arrows && isArray(options.arrows)) {
+    drawArrows(ctx, options, board, theme, dims);
   }
 
   // Unplayed Pieces

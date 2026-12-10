@@ -16,6 +16,7 @@ import {
   drawUnplayedPiecesSvg,
 } from "./drawBoardSvg.js";
 import { drawAnalysisSvg } from "./drawAnalysisSvg.js";
+import { drawArrowsSvg } from "./drawArrowsSvg.js";
 
 export const TPStoSVG = function (args, streamTo = null) {
   let options;
@@ -242,6 +243,11 @@ export const TPStoSVGString = function (options = {}) {
   // Analysis Suggestions
   if (options.suggestions && isArray(options.suggestions)) {
     drawAnalysisSvg(svg, options, board, theme, dims);
+  }
+
+  // Drawn arrows
+  if (options.arrows && isArray(options.arrows)) {
+    drawArrowsSvg(svg, options, board, theme, dims);
   }
 
   // Unplayed Pieces

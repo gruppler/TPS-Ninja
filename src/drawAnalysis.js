@@ -1,6 +1,7 @@
 import isString from "lodash-es/isString.js";
 import { Ply } from "./Ply.js";
 import { coordToCanvas } from "./drawUtils.js";
+import { transformBoardXY } from "./boardTransform.js";
 
 export function prepareAnalysisData(
   options,
@@ -90,6 +91,71 @@ export function prepareAnalysisData(
     placements,
     arrows,
     getStackHeight: createStackHeightGetter(board, size),
+    getStackInfo: createStackInfoGetter(board, size),
+  };
+}
+
+// Drawn arrows (options.arrows), as moves that computeArrowGeometry and
+// groupOverlappingArrows take: each runs along a rank or file between two
+// squares of the untransformed board. `squares` are those squares, for where
+// it's drawn, and `boardSquares` the same squares on the board as drawn
+// (transformed), for the stacks it starts and ends on. Arrows off the board
+// or not along a rank or file are left out.
+export function prepareDrawnArrows(
+  options,
+  board,
+  { squareSize, padding, axisSize, headerHeight },
+) {
+  const size = board.size;
+  const transform = options.transform || [0, 0];
+  const toXY = (coord) => ({
+    x: "abcdefgh".indexOf(coord[0]),
+    y: parseInt(coord.slice(1), 10) - 1,
+  });
+  const toCoord = ({ x, y }) => "abcdefgh"[x] + (y + 1);
+  const onBoard = ({ x, y }) => x >= 0 && x < size && y >= 0 && y < size;
+
+  const arrows = [];
+  const seen = {};
+  (options.arrows || []).forEach((arrow) => {
+    const from = toXY(arrow.from);
+    const to = toXY(arrow.to);
+    if (!onBoard(from) || !onBoard(to)) return;
+    if (from.x !== to.x && from.y !== to.y) return;
+    const key = arrow.from + ">" + arrow.to;
+    if (seen[key]) return;
+    seen[key] = true;
+
+    const dx = Math.sign(to.x - from.x);
+    const dy = Math.sign(to.y - from.y);
+    const squares = [];
+    for (let x = from.x, y = from.y; ; x += dx, y += dy) {
+      squares.push(toCoord({ x, y }));
+      if (x === to.x && y === to.y) break;
+    }
+    const direction = dx > 0 ? ">" : dx < 0 ? "<" : dy > 0 ? "+" : "-";
+    const boardSquares = squares.map((coord) => {
+      const { x, y } = toXY(coord);
+      return toCoord(transformBoardXY(x, y, size, transform));
+    });
+    arrows.push({
+      move: { ply: { squares, direction }, boardSquares },
+      color: arrow.color || null,
+    });
+  });
+  if (!arrows.length) return null;
+
+  return {
+    size,
+    layoutParams: {
+      size,
+      transform,
+      squareSize,
+      padding,
+      axisSize,
+      headerHeight,
+    },
+    arrows,
     getStackInfo: createStackInfoGetter(board, size),
   };
 }
