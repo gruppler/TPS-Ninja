@@ -317,6 +317,10 @@ suggestionsByFrame [JSON] Per-frame suggestions for animated GIFs
                Array where index 0 applies to the initial frame and each
                subsequent index applies to each ply frame in order.
                Each frame value uses the same format as `suggestions`.
+highlighterByFrame [JSON] Per-frame highlighter, indexed as suggestionsByFrame
+               Each frame value uses the same format as `highlighter`.
+arrowsByFrame  [JSON] Per-frame drawn arrows, indexed as suggestionsByFrame
+               Each frame value uses the same format as `arrows`.
 evaluationsByFrame [JSON] Per-frame evaluation values for animated GIFs
                Array where index 0 applies to the initial frame and each
                subsequent index applies to each ply frame in order.
