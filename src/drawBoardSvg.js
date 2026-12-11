@@ -1,4 +1,9 @@
-import { getPieceRing, getStackOffset, withAlpha } from "./drawUtils.js";
+import {
+  getHighlighter,
+  getPieceRing,
+  getStackOffset,
+  withAlpha,
+} from "./drawUtils.js";
 import { isDark, compositeColors } from "./colors.js";
 import { drawEvaluationBarSvg } from "./drawEvaluationBar.js";
 import {
@@ -181,12 +186,9 @@ export function drawBoardSvg(
       }
     }
 
-    if (options.highlighter && square.coord in options.highlighter) {
-      composited = compositeColors(
-        composited,
-        options.highlighter[square.coord],
-        0.75,
-      );
+    const highlighter = getHighlighter(options, board.size);
+    if (highlighter && square.coord in highlighter) {
+      composited = compositeColors(composited, highlighter[square.coord], 0.75);
     } else if (options.hlSquares && hlSquares.includes(square.coord)) {
       const alphas = [0.4, 0.75];
       if (!options.plyIsDone) alphas.reverse();
@@ -329,8 +331,9 @@ export function drawBoardSvg(
         }
 
         // Highlighter
-        if (options.highlighter && square.coord in options.highlighter) {
-          paint(withAlpha(options.highlighter[square.coord], 0.75));
+        const highlighter = getHighlighter(options, board.size);
+        if (highlighter && square.coord in highlighter) {
+          paint(withAlpha(highlighter[square.coord], 0.75));
         } else if (options.hlSquares && hlSquares.includes(square.coord)) {
           const alphas = [0.4, 0.75];
           if (!options.plyIsDone) alphas.reverse();

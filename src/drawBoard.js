@@ -1,4 +1,5 @@
 import {
+  getHighlighter,
   getPieceRing,
   getStackOffset,
   roundRect,
@@ -159,12 +160,9 @@ export function createSquareDrawer(
     }
 
     // Composite highlighter color
-    if (options.highlighter && square.coord in options.highlighter) {
-      composited = compositeColors(
-        composited,
-        options.highlighter[square.coord],
-        0.75,
-      );
+    const highlighter = getHighlighter(options, board.size);
+    if (highlighter && square.coord in highlighter) {
+      composited = compositeColors(composited, highlighter[square.coord], 0.75);
     } else if (options.hlSquares && hlSquares.includes(square.coord)) {
       const alphas = [0.4, 0.75];
       if (!options.plyIsDone) alphas.reverse();
@@ -463,8 +461,9 @@ export function createSquareDrawer(
       }
     }
 
-    if (options.highlighter && square.coord in options.highlighter) {
-      ctx.fillStyle = withAlpha(options.highlighter[square.coord], 0.75);
+    const highlighter = getHighlighter(options, board.size);
+    if (highlighter && square.coord in highlighter) {
+      ctx.fillStyle = withAlpha(highlighter[square.coord], 0.75);
       drawSquareHighlight();
     } else if (options.hlSquares && hlSquares.includes(square.coord)) {
       const alphas = [0.4, 0.75];
