@@ -3,6 +3,7 @@ import { roundRect, coordToCanvas } from "./drawUtils.js";
 import {
   computeArrowDrops,
   computeArrowGeometry,
+  getPlacementOutline,
   getPlayerFlatOpaqueColor,
   getStrengthScale,
   getGroupOffsets,
@@ -42,6 +43,12 @@ export function drawAnalysis(
     const offsets = getGroupOffsets(group.length, squareSize);
     const scale = 0.75;
     const ghostStrokeScaled = Math.round(ghostStrokeWidth * scale);
+    const outline = getPlacementOutline(squareSize, ghostStrokeScaled);
+    const strokeOutline = () => {
+      ctx.strokeStyle = theme.colors.primary;
+      ctx.lineWidth = outline.width;
+      ctx.stroke();
+    };
 
     group.forEach((p, i) => {
       const cx = center.x + offsets[i].dx;
@@ -76,6 +83,10 @@ export function drawAnalysis(
           ctx.lineWidth = ghostStrokeScaled;
           ctx.stroke();
         }
+        ctx.beginPath();
+        ctx.arc(cx, cy, r + outline.offset, 0, 2 * Math.PI);
+        ctx.closePath();
+        strokeOutline();
       } else if (p.move.ply.specialPiece === "S") {
         // Wall — match HTML: w = 0.1 * scale, h = 0.35 * scale
         const w = Math.round(squareSize * 0.1 * visualScale);
@@ -99,6 +110,15 @@ export function drawAnalysis(
           ctx.lineWidth = ghostStrokeScaled;
           ctx.stroke();
         }
+        roundRect(
+          ctx,
+          Math.round(-w / 2) - outline.offset,
+          Math.round(-h / 2) - outline.offset,
+          w + outline.offset * 2,
+          h + outline.offset * 2,
+          wallRx + outline.offset
+        );
+        strokeOutline();
         ctx.restore();
       } else {
         // Flat — match HTML: sz = 0.35 * scale, rx = sz * 0.12
@@ -119,6 +139,15 @@ export function drawAnalysis(
           ctx.lineWidth = ghostStrokeScaled;
           ctx.stroke();
         }
+        roundRect(
+          ctx,
+          Math.round(cx - sz / 2) - outline.offset,
+          Math.round(cy - sz / 2) - outline.offset,
+          sz + outline.offset * 2,
+          sz + outline.offset * 2,
+          flatRx + outline.offset
+        );
+        strokeOutline();
       }
 
       ctx.restore();

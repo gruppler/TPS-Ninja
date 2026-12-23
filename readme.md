@@ -218,7 +218,7 @@ suggestions     [JSON] Array of analysis suggestions to overlay on the board
                   wins1         Player 1 wins (for opening book suggestions)
                   wins2         Player 2 wins (for opening book suggestions)
                   draws         Draws (for opening book suggestions)
-                Placements render as ghost pieces; movements render as arrows
+                Placements render as ghost pieces outlined in the primary color; movements render as arrows
 
 name           Filename of exported PNG, defaults to 'takboard.png'
 player1        Name of Player 1
@@ -326,7 +326,7 @@ suggestions    [JSON] Array of analysis suggestions to overlay on the board
                  wins1         Player 1 wins (for opening book suggestions)
                  wins2         Player 2 wins (for opening book suggestions)
                  draws         Draws (for opening book suggestions)
-               Placements render as ghost pieces; movements render as arrows
+               Placements render as ghost pieces outlined in the primary color; movements render as arrows
 suggestionsByFrame [JSON] Per-frame suggestions for animated GIFs
                Array where index 0 applies to the initial frame and each
                subsequent index applies to each ply frame in order.

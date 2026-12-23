@@ -33,6 +33,10 @@
 // raise for their x-height, after showing that every horizontal hash still
 // matched and that the same 120 vertical ones changed.
 //
+// All of them were made again, from the source of the commit that outlines
+// suggested placements in the primary colour (every case has some), after
+// showing that without the outline every hash still matched.
+//
 // The hashes hold only where they were made: PNG bytes depend on the canvas
 // and cairo build and on the font "sans" resolves to, and SVG text is measured
 // through canvas. The fixture records a canary, the hashes of one simple
