@@ -1,11 +1,25 @@
 import {
+  getAxisLabels,
+  getFullLettersBaseline,
+  getHighlighter,
   getPieceRing,
+  getReserveGap,
+  getReserveLettersY,
   getStackOffset,
+  getUnplayedPanelRect,
+  getVerticalReserveCentre,
+  isFullLayout,
   roundRect,
   withAlpha,
 } from "./drawUtils.js";
 import { isDark, compositeColors } from "./colors.js";
 import { drawEvaluationBarCanvas } from "./drawEvaluationBar.js";
+import {
+  getPieceBorderColor,
+  getPieceColor,
+  getPieceType,
+  isPieceDark,
+} from "./themes.js";
 
 export function drawAxisLabels(
   ctx,
@@ -19,23 +33,10 @@ export function drawAxisLabels(
     axisSize,
     headerHeight,
     boardSize,
-    unplayedHeight,
+    fullBands,
   },
 ) {
-  let cols = "abcdefgh".substring(0, board.size).split("");
-  let rows = "12345678".substring(0, board.size).split("");
-  const yAxis = options.transform[0] % 2 ? cols : rows;
-  if (options.transform[0] === 1 || options.transform[0] === 2) {
-    yAxis.reverse();
-  }
-  const xAxis = options.transform[0] % 2 ? rows : cols;
-  if (
-    options.transform[1]
-      ? options.transform[0] === 0 || options.transform[0] === 1
-      : options.transform[0] === 2 || options.transform[0] === 3
-  ) {
-    xAxis.reverse();
-  }
+  const { xAxis, yAxis } = getAxisLabels(options, board.size);
 
   // Draw large axis labels
   if (!options.axisLabelsSmall) {
@@ -51,16 +52,27 @@ export function drawAxisLabels(
       theme.secondaryDark || options.bgAlpha < 0.5
         ? theme.colors.textLight
         : theme.colors.textDark;
-    // In vertical layout, column labels appear below the reserves strip
+    // Column labels sit directly under the board. In vertical layout the
+    // reserves panel is below them, and they're centred in the gap between
+    const gap = getReserveGap(options, { axisSize, padding, fullBands });
     const colLabelY =
       padding +
       headerHeight +
       boardSize +
-      (options.verticalLayout ? unplayedHeight : 0) +
-      (padding ? (axisSize + padding) / 2 : axisSize);
+      (fullBands
+        ? getFullLettersBaseline(fullBands)
+        : gap
+          ? getReserveLettersY(options, { axisSize, padding })
+          : padding
+            ? (axisSize + padding) / 2
+            : axisSize);
     for (let i = 0; i < board.size; i++) {
       const coord = [xAxis[i], yAxis[i]];
-      ctx.textBaseline = padding ? "middle" : "bottom";
+      ctx.textBaseline = fullBands
+        ? "alphabetic"
+        : padding || gap
+          ? "middle"
+          : "bottom";
       ctx.textAlign = "center";
       ctx.fillText(
         coord[0],
@@ -153,12 +165,9 @@ export function createSquareDrawer(
     }
 
     // Composite highlighter color
-    if (options.highlighter && square.coord in options.highlighter) {
-      composited = compositeColors(
-        composited,
-        options.highlighter[square.coord],
-        0.75,
-      );
+    const highlighter = getHighlighter(options, board.size);
+    if (highlighter && square.coord in highlighter) {
+      composited = compositeColors(composited, highlighter[square.coord], 0.75);
     } else if (options.hlSquares && hlSquares.includes(square.coord)) {
       const alphas = [0.4, 0.75];
       if (!options.plyIsDone) alphas.reverse();
@@ -347,14 +356,15 @@ export function createSquareDrawer(
 
     y = Math.round(y);
 
-    ctx.fillStyle =
-      theme.colors[
-        `player${piece.color}${
-          piece.isCapstone || piece.isStanding ? "special" : "flat"
-        }`
-      ];
-    // A ringed piece takes the ring's outer corners
-    const isRinged = piece.square && !isImmovable && hlPieces.includes(piece);
+    const type = getPieceType(piece);
+    // A ringed piece's border is the ring's colour, and its path takes the
+    // ring's outer corners. A piece waiting in the reserve is ringed too, for
+    // a placement not yet done.
+    const isRinged = !isImmovable && hlPieces.includes(piece);
+    const borderColor = isRinged
+      ? theme.colors.primary
+      : getPieceBorderColor(theme, piece.color, type);
+    ctx.fillStyle = getPieceColor(theme, piece.color, type);
     const radius = isRinged
       ? ring[piece.isStanding ? "wall" : "piece"].pathRadius
       : pieceRadius;
@@ -370,7 +380,7 @@ export function createSquareDrawer(
 
     // Stroke
     if (theme.vars["piece-border-width"] > 0) {
-      ctx.strokeStyle = theme.colors[`player${piece.color}border`];
+      ctx.strokeStyle = borderColor;
       ctx.lineWidth = strokeWidth;
       ctx.stroke();
     }
@@ -378,18 +388,14 @@ export function createSquareDrawer(
     // For walls, re-draw the shape for stroke since we restored context
     if (piece.isStanding && theme.vars["piece-border-width"] > 0) {
       tracePiece(piece, y, false, 0, radius);
-      ctx.strokeStyle = theme.colors[`player${piece.color}border`];
+      ctx.strokeStyle = borderColor;
       ctx.lineWidth = strokeWidth;
       ctx.stroke();
     }
 
-    // Ring, over the piece at its edge, with the border inside it
+    // Ring, over the piece where its border is, with the fill inside it
     if (isRinged) {
-      const colors = {
-        primary: theme.colors.primary,
-        border: theme.colors[`player${piece.color}border`],
-        fill: ctx.fillStyle,
-      };
+      const colors = { primary: theme.colors.primary, fill: ctx.fillStyle };
       ring[piece.isStanding ? "wall" : "piece"].layers.forEach(
         ({ color, inset, radius }) => {
           tracePiece(piece, y, false, inset, radius);
@@ -416,11 +422,7 @@ export function createSquareDrawer(
           ? theme.colors.textLight
           : theme.colors.textDark;
       } else {
-        const darknessKey =
-          piece.isCapstone || piece.isStanding
-            ? `player${piece.color}SpecialDark`
-            : `player${piece.color}FlatDark`;
-        ctx.fillStyle = theme[darknessKey]
+        ctx.fillStyle = isPieceDark(theme, piece.color, type)
           ? theme.colors.textLight
           : theme.colors.textDark;
       }
@@ -464,8 +466,9 @@ export function createSquareDrawer(
       }
     }
 
-    if (options.highlighter && square.coord in options.highlighter) {
-      ctx.fillStyle = withAlpha(options.highlighter[square.coord], 0.75);
+    const highlighter = getHighlighter(options, board.size);
+    if (highlighter && square.coord in highlighter) {
+      ctx.fillStyle = withAlpha(highlighter[square.coord], 0.75);
       drawSquareHighlight();
     } else if (options.hlSquares && hlSquares.includes(square.coord)) {
       const alphas = [0.4, 0.75];
@@ -596,6 +599,7 @@ export function drawUnplayedPieces(
   theme,
   drawPiece,
   dims,
+  hlPieces = [],
 ) {
   const {
     squareSize,
@@ -608,33 +612,24 @@ export function drawUnplayedPieces(
     axisSize,
     headerHeight,
     boardSize,
-    boardRadius,
-    unplayedWidth,
     unplayedHeight,
   } = dims;
 
+  // Panel beside the board, or below it
+  const panel = getUnplayedPanelRect(options, dims);
+  ctx.fillStyle = theme.colors.board3;
+  roundRect(ctx, panel.x, panel.y, panel.width, panel.height, panel.corners);
+  ctx.fill();
+
+  drawEvaluationBarCanvas(ctx, options, theme, dims);
+
   if (options.verticalLayout) {
-    // Panel below the board
-    ctx.fillStyle = theme.colors.board3;
-    roundRect(
-      ctx,
-      axisSize + padding,
-      headerHeight + padding + boardSize,
-      boardSize,
-      unplayedHeight,
-      { bl: boardRadius, br: boardRadius },
-    );
-    ctx.fill();
-
-    drawEvaluationBarCanvas(ctx, options, theme, dims);
-
     const isDBS = options.opening === "double black stack";
     const dbsExtra = isDBS ? 1 : 0;
-    const panelCenterY = Math.round(
-      padding + headerHeight + boardSize + unplayedHeight / 2,
-    );
     const boardLeftX = padding + axisSize;
-    const scale = board.size / 2 - 1 + 0.125;
+    // Under the Full vertical layout style, each player's pieces in a line
+    // of their own across the panel
+    const full = isFullLayout(options);
 
     // Collect all pieces in draw order (outermost first = behind, innermost last = front)
     const allPiecesToDraw = [];
@@ -676,43 +671,63 @@ export function drawUnplayedPieces(
             ratio = (totalSC - stackIndex - capsSC - 1 + dbsX) / denom;
           }
           ratio = Math.max(0, Math.min(1, ratio));
-          const xBase = scale * ratio;
-          let xInSquares;
-          if (stackColor === 1) {
-            xInSquares = scale - xBase;
-          } else {
-            xInSquares = board.size / 2 - 0.125 + xBase;
-          }
-          const xPixel = Math.round(
-            boardLeftX + xInSquares * squareSize + squareSize / 2,
+          const centre = getVerticalReserveCentre(
+            options,
+            board.size,
+            ratio,
+            stackColor,
+            { squareSize, boardLeftX, panel, unplayedHeight },
           );
-          allPiecesToDraw.push({ piece, xPixel, ratio });
+          allPiecesToDraw.push({
+            piece,
+            xPixel: centre.x,
+            yPixel: centre.y,
+            ratio,
+            stackColor,
+          });
         });
       });
     });
 
     // Sort ascending so innermost (ratio=0) are drawn first (behind) and cap/outermost (ratio=1) last (on top)
-    allPiecesToDraw.sort((a, b) => a.ratio - b.ratio);
+    // (under Full, player 1's line first, behind player 2's)
+    allPiecesToDraw.sort((a, b) =>
+      full && a.stackColor !== b.stackColor
+        ? a.stackColor - b.stackColor
+        : a.ratio - b.ratio,
+    );
 
-    allPiecesToDraw.forEach(({ piece, xPixel }) => {
+    // The ring on the pieces a placement not yet done will take
+    const ring = getPieceRing(
+      squareSize,
+      theme.vars["piece-border-width"] > 0 ? strokeWidth : 0,
+      pieceRadius,
+      dims.wallSize,
+    ).piece;
+
+    allPiecesToDraw.forEach(({ piece, xPixel, yPixel }) => {
       ctx.save();
-      ctx.translate(xPixel, panelCenterY);
-      if (piece.isCapstone) {
-        ctx.fillStyle = theme.colors[`player${piece.color}special`];
+      ctx.translate(xPixel, yPixel);
+      const type = getPieceType(piece);
+      const isRinged = hlPieces.includes(piece);
+      // The piece's shape, shrunk by `inset` on every side
+      const trace = (inset, radius) => {
         ctx.beginPath();
-        ctx.arc(0, 0, pieceSize / 2, 0, 2 * Math.PI);
-      } else {
-        ctx.fillStyle = theme.colors[`player${piece.color}flat`];
-        ctx.beginPath();
-        roundRect(
-          ctx,
-          -pieceSize / 2,
-          -pieceSize / 2,
-          pieceSize,
-          pieceSize,
-          pieceRadius,
-        );
-      }
+        if (piece.isCapstone) {
+          ctx.arc(0, 0, pieceSize / 2 - inset, 0, 2 * Math.PI);
+        } else {
+          roundRect(
+            ctx,
+            -pieceSize / 2 + inset,
+            -pieceSize / 2 + inset,
+            pieceSize - inset * 2,
+            pieceSize - inset * 2,
+            Math.min(radius, pieceSize / 2 - inset),
+          );
+        }
+      };
+      ctx.fillStyle = getPieceColor(theme, piece.color, type);
+      trace(0, isRinged ? ring.pathRadius : pieceRadius);
       ctx.save();
       ctx.shadowBlur = shadowBlur;
       ctx.shadowOffsetY = shadowOffset;
@@ -720,9 +735,20 @@ export function drawUnplayedPieces(
       ctx.fill();
       ctx.restore();
       if (theme.vars["piece-border-width"] > 0) {
-        ctx.strokeStyle = theme.colors[`player${piece.color}border`];
+        ctx.strokeStyle = isRinged
+          ? theme.colors.primary
+          : getPieceBorderColor(theme, piece.color, type);
         ctx.lineWidth = strokeWidth;
         ctx.stroke();
+      }
+      // Ring, over the piece where its border is, with the fill inside it
+      if (isRinged) {
+        const colors = { primary: theme.colors.primary, fill: ctx.fillStyle };
+        ring.layers.forEach(({ color, inset, radius }) => {
+          trace(inset, radius);
+          ctx.fillStyle = colors[color];
+          ctx.fill();
+        });
       }
       ctx.restore();
     });
@@ -730,19 +756,6 @@ export function drawUnplayedPieces(
   }
 
   // Horizontal layout (original)
-  ctx.fillStyle = theme.colors.board3;
-  roundRect(
-    ctx,
-    axisSize + padding + boardSize,
-    headerHeight + padding,
-    unplayedWidth,
-    boardSize,
-    { tr: boardRadius, br: boardRadius },
-  );
-  ctx.fill();
-
-  drawEvaluationBarCanvas(ctx, options, theme, dims);
-
   [1, 2].forEach((color) => {
     ctx.save();
     ctx.translate(

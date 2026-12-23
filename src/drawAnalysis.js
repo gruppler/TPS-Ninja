@@ -1,6 +1,7 @@
 import isString from "lodash-es/isString.js";
 import { Ply } from "./Ply.js";
 import { coordToCanvas } from "./drawUtils.js";
+import { transformBoardXY } from "./boardTransform.js";
 
 export function prepareAnalysisData(
   options,
@@ -90,6 +91,72 @@ export function prepareAnalysisData(
     placements,
     arrows,
     getStackHeight: createStackHeightGetter(board, size),
+    getStackInfo: createStackInfoGetter(board, size),
+    getStackColors: createStackColorsGetter(board, size),
+  };
+}
+
+// Drawn arrows (options.arrows), as moves that computeArrowGeometry and
+// groupOverlappingArrows take: each runs along a rank or file between two
+// squares of the untransformed board. `squares` are those squares, for where
+// it's drawn, and `boardSquares` the same squares on the board as drawn
+// (transformed), for the stacks it starts and ends on. Arrows off the board
+// or not along a rank or file are left out.
+export function prepareDrawnArrows(
+  options,
+  board,
+  { squareSize, padding, axisSize, headerHeight },
+) {
+  const size = board.size;
+  const transform = options.transform || [0, 0];
+  const toXY = (coord) => ({
+    x: "abcdefgh".indexOf(coord[0]),
+    y: parseInt(coord.slice(1), 10) - 1,
+  });
+  const toCoord = ({ x, y }) => "abcdefgh"[x] + (y + 1);
+  const onBoard = ({ x, y }) => x >= 0 && x < size && y >= 0 && y < size;
+
+  const arrows = [];
+  const seen = {};
+  (options.arrows || []).forEach((arrow) => {
+    const from = toXY(arrow.from);
+    const to = toXY(arrow.to);
+    if (!onBoard(from) || !onBoard(to)) return;
+    if (from.x !== to.x && from.y !== to.y) return;
+    const key = arrow.from + ">" + arrow.to;
+    if (seen[key]) return;
+    seen[key] = true;
+
+    const dx = Math.sign(to.x - from.x);
+    const dy = Math.sign(to.y - from.y);
+    const squares = [];
+    for (let x = from.x, y = from.y; ; x += dx, y += dy) {
+      squares.push(toCoord({ x, y }));
+      if (x === to.x && y === to.y) break;
+    }
+    const direction = dx > 0 ? ">" : dx < 0 ? "<" : dy > 0 ? "+" : "-";
+    const boardSquares = squares.map((coord) => {
+      const { x, y } = toXY(coord);
+      return toCoord(transformBoardXY(x, y, size, transform));
+    });
+    arrows.push({
+      move: { ply: { squares, direction }, boardSquares },
+      color: arrow.color || null,
+    });
+  });
+  if (!arrows.length) return null;
+
+  return {
+    size,
+    layoutParams: {
+      size,
+      transform,
+      squareSize,
+      padding,
+      axisSize,
+      headerHeight,
+    },
+    arrows,
     getStackInfo: createStackInfoGetter(board, size),
   };
 }
@@ -220,6 +287,12 @@ export function computeArrowGeometry(
     }
   }
 
+  // A line that would begin past the arrowhead's base begins at it
+  if ((baseX - x1) * ndx + (baseY - y1) * ndy < 0) {
+    x1 = baseX;
+    y1 = baseY;
+  }
+
   const lx = baseX + px * headHalf;
   const ly = baseY + py * headHalf;
   const rx = baseX - px * headHalf;
@@ -257,6 +330,7 @@ export function computeArrowDrops(
   layoutParams,
   squareSize,
   getStackHeight,
+  getStackColors,
 ) {
   const {
     ply,
@@ -287,6 +361,11 @@ export function computeArrowDrops(
   const dropFontSize = Math.round(squareSize * 0.1);
 
   const sourceHeight = getStackHeight(boardSquares[0]);
+  // Each drop's player; none where they aren't known, for the mover's
+  const colors = getDropColors(
+    ply,
+    getStackColors ? getStackColors(boardSquares[0]) : [],
+  );
   const showPickup = pickup > 1 || sourceHeight > 1;
 
   const pCx = from.x + ox + ndx * (sourceAdvance + squareSize * 0.03);
@@ -327,6 +406,7 @@ export function computeArrowDrops(
         x: dropCx,
         y: dropCy,
         text: String(count),
+        color: colors[si - 1] || null,
       });
     }
   }
@@ -339,6 +419,7 @@ export function computeArrowDrops(
         x: baseX + (finalTipX - baseX) * 0.3,
         y: baseY + (finalTipY - baseY) * 0.3,
         text: String(lastCount),
+        color: colors[dist.length - 1] || null,
       };
     }
   }
@@ -358,6 +439,32 @@ export function computeArrowDrops(
     intermediateDrops,
     finalDropLabel,
   };
+}
+
+// For a stack move, the player whose piece ends up on top of what is dropped
+// on each square after the first, in order. The pieces carried are the
+// source's top `ply.pieceCount`, dealt out from the bottom by
+// `ply.distribution`; `stackColors` is the source's pieces' players, from the
+// bottom. None where the source holds fewer pieces than the move carries.
+export function getDropColors(ply, stackColors) {
+  const count = parseInt(ply.pieceCount, 10) || 1;
+  if (!stackColors || stackColors.length < count) {
+    return [];
+  }
+  const carried = stackColors.slice(-count);
+  const drops = String(ply.distribution || count)
+    .split("")
+    .map((n) => parseInt(n, 10));
+  const colors = [];
+  let dropped = 0;
+  for (const drop of drops) {
+    dropped += drop;
+    if (!(drop > 0) || dropped > count) {
+      return [];
+    }
+    colors.push(carried[dropped - 1]);
+  }
+  return colors;
 }
 
 function dedupeMoves(moves) {
@@ -395,6 +502,25 @@ function createStackHeightGetter(board, size) {
       return board.squares[by][bx].pieces.length;
     }
     return 0;
+  };
+}
+
+// The players of a square's pieces, from the bottom
+function createStackColorsGetter(board, size) {
+  return (coord) => {
+    const bx = "abcdefgh".indexOf(coord[0]);
+    const by = parseInt(coord.slice(1), 10) - 1;
+    if (
+      bx >= 0 &&
+      bx < size &&
+      by >= 0 &&
+      by < size &&
+      board.squares[by] &&
+      board.squares[by][bx]
+    ) {
+      return (board.squares[by][bx].pieces || []).map((piece) => piece.color);
+    }
+    return [];
   };
 }
 
@@ -624,4 +750,16 @@ export function getGroupOffsets(count, squareSize) {
   }
 
   return offsets;
+}
+
+// A suggested placement is outlined in the theme's primary colour, as PTN
+// Ninja outlines it: this wide, in squares
+const PLACEMENT_OUTLINE = 0.015;
+
+// The outline's width, and how far out from the piece's path to stroke it.
+// It lies wholly outside the piece's border, because the piece is see-through
+// when the suggestion is weak and would show an outline beneath it.
+export function getPlacementOutline(squareSize, borderWidth) {
+  const width = Math.max(1, Math.round(squareSize * PLACEMENT_OUTLINE));
+  return { width, offset: (Math.max(0, borderWidth) + width) / 2 };
 }

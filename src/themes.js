@@ -1,5 +1,37 @@
 import { isDark } from "./colors.js";
 
+// A piece's type, as the colours below take it: "flat", "wall" or "cap"
+export function getPieceType(piece) {
+  return piece.isCapstone ? "cap" : piece.isStanding ? "wall" : "flat";
+}
+
+// The colour a player's piece of a type is filled with. A wall takes the
+// wall colour, or without one the special colour, which is the capstone's
+// own, so that a theme without a wall colour draws as it always has.
+export function getPieceColor(theme, player, type) {
+  const c = theme.colors;
+  if (type === "cap") return c[`player${player}special`];
+  if (type === "wall")
+    return c[`player${player}wall`] || c[`player${player}special`];
+  return c[`player${player}flat`];
+}
+
+// The colour a player's piece of a type is bordered with. A capstone takes
+// the capstone border colour, or without one the border colour of the others.
+export function getPieceBorderColor(theme, player, type) {
+  const c = theme.colors;
+  return (
+    (type === "cap" && c[`player${player}capborder`]) ||
+    c[`player${player}border`]
+  );
+}
+
+// Whether a player's piece of a type is dark, for text drawn on it
+export function isPieceDark(theme, player, type) {
+  const name = { flat: "Flat", wall: "Wall", cap: "Special" }[type];
+  return theme[`player${player}${name}Dark`];
+}
+
 export function computeThemeBooleans(theme) {
   const c = theme.colors;
   if (c.primary && theme.primaryDark === undefined)
@@ -14,6 +46,10 @@ export function computeThemeBooleans(theme) {
   if (c.player1special) theme.player1SpecialDark = isDark(c.player1special);
   if (c.player2flat) theme.player2FlatDark = isDark(c.player2flat);
   if (c.player2special) theme.player2SpecialDark = isDark(c.player2special);
+  [1, 2].forEach((player) => {
+    const wall = getPieceColor(theme, player, "wall");
+    if (wall) theme[`player${player}WallDark`] = isDark(wall);
+  });
   if (c.board1) theme.board1Dark = isDark(c.board1);
   if (c.board2) theme.board2Dark = isDark(c.board2);
   if (c.board3 && theme.board3Dark === undefined)

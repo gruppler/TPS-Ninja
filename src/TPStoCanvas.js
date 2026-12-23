@@ -3,7 +3,15 @@ import { Board } from "./Board.js";
 import { Ply } from "./Ply.js";
 import isArray from "lodash-es/isArray.js";
 import last from "lodash-es/last.js";
-import { pieceSizes, textSizes, computeCanvasDimensions } from "./drawUtils.js";
+import {
+  pieceSizes,
+  textSizes,
+  computeCanvasDimensions,
+  getPieceStrokeWidth,
+  getReserveGapExtra,
+  getAxisBands,
+  getUnplayedHeight,
+} from "./drawUtils.js";
 import { sanitizeOptions } from "./options.js";
 import { parseTheme } from "./parseTheme.js";
 import { drawHeader } from "./drawHeader.js";
@@ -13,6 +21,7 @@ import {
   drawUnplayedPieces,
 } from "./drawBoard.js";
 import { drawAnalysis } from "./drawAnalysisPNG.js";
+import { drawArrows } from "./drawArrowsPNG.js";
 
 export const TPStoCanvas = function (options = {}) {
   sanitizeOptions(options);
@@ -86,8 +95,9 @@ export const TPStoCanvas = function (options = {}) {
     W: [0, (squareSize - roadSize) / 2],
   };
 
-  const strokeWidth = Math.round(
-    theme.vars["piece-border-width"] * squareSize * 0.013,
+  const strokeWidth = getPieceStrokeWidth(
+    theme.vars["piece-border-width"],
+    squareSize,
   );
   const shadowOffset = strokeWidth / 2 + Math.round(squareSize * 0.02);
   const shadowBlur = strokeWidth + Math.round(squareSize * 0.03);
@@ -111,10 +121,11 @@ export const TPStoCanvas = function (options = {}) {
   const headerHeight =
     moveNumberRowHeight + flatCounterHeight + turnIndicatorHeight;
 
-  const axisSize =
-    options.axisLabels && !options.axisLabelsSmall
-      ? Math.round(fontSize * 1.5)
-      : 0;
+  const { axisSize, fullBands } = getAxisBands(options, board, {
+    fontSize,
+    squareSize,
+    padding,
+  });
 
   const counterRadius = Math.round(flatCounterHeight / 4);
   const boardRadius = Math.round(squareSize / 10);
@@ -123,12 +134,16 @@ export const TPStoCanvas = function (options = {}) {
     options.unplayedPieces && !options.verticalLayout
       ? Math.round(squareSize * 1.75)
       : 0;
-  const unplayedHeight =
-    options.unplayedPieces && options.verticalLayout ? squareSize : 0;
+  const unplayedHeight = getUnplayedHeight(options, squareSize);
 
   const canvasWidth = unplayedWidth + axisSize + boardSize + padding * 2;
   const canvasHeight =
-    headerHeight + axisSize + boardSize + unplayedHeight + padding * 2;
+    headerHeight +
+    axisSize +
+    boardSize +
+    unplayedHeight +
+    getReserveGapExtra(options, { axisSize, padding, fullBands }) +
+    padding * 2;
 
   if (options.transparent) {
     options.bgAlpha = 0;
@@ -160,6 +175,7 @@ export const TPStoCanvas = function (options = {}) {
     boardSize,
     unplayedWidth,
     unplayedHeight,
+    fullBands,
     squareRadius: 0,
     squareMargin: 0,
   };
@@ -233,9 +249,14 @@ export const TPStoCanvas = function (options = {}) {
     drawAnalysis(ctx, options, board, theme, dims);
   }
 
+  // Drawn arrows
+  if (options.arrows && isArray(options.arrows)) {
+    drawArrows(ctx, options, board, theme, dims);
+  }
+
   // Unplayed Pieces
   if (options.unplayedPieces) {
-    drawUnplayedPieces(ctx, options, board, theme, drawPiece, dims);
+    drawUnplayedPieces(ctx, options, board, theme, drawPiece, dims, hlPieces);
   }
 
   canvas.ctx = ctx;

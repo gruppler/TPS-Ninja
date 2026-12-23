@@ -4,7 +4,14 @@ import { Ply } from "./Ply.js";
 import isArray from "lodash-es/isArray.js";
 import isString from "lodash-es/isString.js";
 import last from "lodash-es/last.js";
-import { pieceSizes, textSizes } from "./drawUtils.js";
+import {
+  pieceSizes,
+  textSizes,
+  getPieceStrokeWidth,
+  getReserveGapExtra,
+  getAxisBands,
+  getUnplayedHeight,
+} from "./drawUtils.js";
 import { sanitizeOptions } from "./options.js";
 import { parseTheme } from "./parseTheme.js";
 import { SvgBuilder } from "./SvgBuilder.js";
@@ -16,6 +23,7 @@ import {
   drawUnplayedPiecesSvg,
 } from "./drawBoardSvg.js";
 import { drawAnalysisSvg } from "./drawAnalysisSvg.js";
+import { drawArrowsSvg } from "./drawArrowsSvg.js";
 
 export const TPStoSVG = function (args, streamTo = null) {
   let options;
@@ -94,8 +102,9 @@ export const TPStoSVGString = function (options = {}) {
     W: [0, (squareSize - roadSize) / 2],
   };
 
-  const strokeWidth = Math.round(
-    theme.vars["piece-border-width"] * squareSize * 0.013,
+  const strokeWidth = getPieceStrokeWidth(
+    theme.vars["piece-border-width"],
+    squareSize,
   );
   const shadowOffset = strokeWidth / 2 + Math.round(squareSize * 0.02);
   const shadowBlur = strokeWidth + Math.round(squareSize * 0.03);
@@ -119,10 +128,11 @@ export const TPStoSVGString = function (options = {}) {
   const headerHeight =
     moveNumberRowHeight + flatCounterHeight + turnIndicatorHeight;
 
-  const axisSize =
-    options.axisLabels && !options.axisLabelsSmall
-      ? Math.round(fontSize * 1.5)
-      : 0;
+  const { axisSize, fullBands } = getAxisBands(options, board, {
+    fontSize,
+    squareSize,
+    padding,
+  });
 
   const counterRadius = Math.round(flatCounterHeight / 4);
   const boardRadius = Math.round(squareSize / 10);
@@ -131,12 +141,16 @@ export const TPStoSVGString = function (options = {}) {
     options.unplayedPieces && !options.verticalLayout
       ? Math.round(squareSize * 1.75)
       : 0;
-  const unplayedHeight =
-    options.unplayedPieces && options.verticalLayout ? squareSize : 0;
+  const unplayedHeight = getUnplayedHeight(options, squareSize);
 
   const canvasWidth = unplayedWidth + axisSize + boardSize + padding * 2;
   const canvasHeight =
-    headerHeight + axisSize + boardSize + unplayedHeight + padding * 2;
+    headerHeight +
+    axisSize +
+    boardSize +
+    unplayedHeight +
+    getReserveGapExtra(options, { axisSize, padding, fullBands }) +
+    padding * 2;
 
   if (options.transparent) {
     options.bgAlpha = 0;
@@ -168,6 +182,7 @@ export const TPStoSVGString = function (options = {}) {
     boardSize,
     unplayedWidth,
     unplayedHeight,
+    fullBands,
     squareRadius: 0,
     squareMargin: 0,
   };
@@ -243,9 +258,14 @@ export const TPStoSVGString = function (options = {}) {
     drawAnalysisSvg(svg, options, board, theme, dims);
   }
 
+  // Drawn arrows
+  if (options.arrows && isArray(options.arrows)) {
+    drawArrowsSvg(svg, options, board, theme, dims);
+  }
+
   // Unplayed Pieces
   if (options.unplayedPieces) {
-    drawUnplayedPiecesSvg(svg, options, board, theme, dims);
+    drawUnplayedPiecesSvg(svg, options, board, theme, dims, hlPieces);
   }
 
   return svg.toString();

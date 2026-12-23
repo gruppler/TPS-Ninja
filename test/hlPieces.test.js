@@ -1,11 +1,13 @@
 // The pieces the last ply moved, outlined with hlPieces: each gets a ring of
-// its own, drawn over it at its edge, with the border going on inside it to
-// the fill, all with corners concentric with an unringed piece's fill
+// the primary colour in place of its border, as wide as the border (or the
+// thinnest border, when the theme draws none) and where the border is, with
+// the fill inside it, all with corners concentric with an unringed piece's
+// fill
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { TPStoCanvas, TPStoSVGString } from "../src/index.js";
 import themes from "../src/themes.js";
-import { getPieceRing } from "../src/drawUtils.js";
+import { getPieceRing, getPieceStrokeWidth } from "../src/drawUtils.js";
 
 // A stack spread over three squares, a capstone landing on top of c6's stack
 const SPREAD = {
@@ -103,22 +105,13 @@ const grow = (box, by) => ({
 });
 
 // The rings in an SVG, each with the piece it was drawn on and its layers:
-// the ring, the border inside it (when the theme draws one) and the fill
+// the ring and the fill inside it
 function rings(svg, primary) {
   const all = shapes(svg);
   return all
     .map((shape, i) => ({ shape, i }))
     .filter(({ shape }) => shape.fill === primary)
-    .map(({ i }) => {
-      const piece = all[i - 1];
-      const hasBorder = piece.strokeWidth > 0;
-      return {
-        piece,
-        ring: all[i],
-        border: hasBorder ? all[i + 1] : null,
-        fill: all[hasBorder ? i + 2 : i + 1],
-      };
-    });
+    .map(({ i }) => ({ piece: all[i - 1], ring: all[i], fill: all[i + 1] }));
 }
 
 const SIDES = ["left", "top", "right", "bottom"];
@@ -141,45 +134,46 @@ for (const [name, t] of THEMES) {
       const svg = TPStoSVGString(options(position, t));
       const found = rings(svg, t.colors.primary);
       assert.equal(found.length, position.rings);
-      const unit = Math.max(1, Math.round(SQUARE * 0.013));
       const pieceRadius = Math.round(SQUARE * 0.05);
-      for (const { piece, ring, border, fill } of found) {
+      const thinnest = Math.max(1, getPieceStrokeWidth(1, SQUARE));
+      for (const { piece, ring, fill } of found) {
         // Drawn over its piece, in the same place, with no shadow of its own
         assert.notEqual(piece.fill, "none");
-        for (const layer of [ring, border, fill].filter(Boolean)) {
+        for (const layer of [ring, fill]) {
           assert.equal(layer.transform, piece.transform);
           assert.equal(layer.stroke, undefined);
         }
         const s = piece.strokeWidth;
+        // The border, where the theme draws one, is the ring's colour: none
+        // of the border's own colour is left
+        if (s) assert.equal(piece.stroke, t.colors.primary);
+        // The ring lies where the border is, or inside the piece's edge
         const edge = grow(piece.box, s / 2);
         expectBox(ring.box, edge, "ring");
-        // The ring's thickness: the same in every theme, but leaving a third
+        // As wide as the border, or the thinnest border, but leaving a third
         // of a standing stone
         const outer = edge.right - edge.left;
         const width = Math.min(
-          Math.max(2, Math.round(SQUARE * 0.025)),
+          s || thinnest,
           piece.transform ? outer / 3 : Infinity,
         );
-        // Inside it, the border goes on to the fill: what's left of it, and
-        // at least a unit of it
-        const left = s ? Math.max(Math.min(unit, s), s - width) : 0;
-        if (s) {
-          assert.equal(border.fill, piece.stroke);
-          expectBox(border.box, grow(edge, -width), "border");
-        } else {
-          assert.equal(border, null);
-        }
+        // The fill meets the ring
         assert.equal(fill.fill, piece.fill);
-        expectBox(fill.box, grow(edge, -width - left), "fill");
+        expectBox(fill.box, grow(edge, -width), "fill");
+        if (s && width === s) {
+          // Exactly the border's inner edge
+          expectBox(fill.box, grow(piece.box, -s / 2), "fill at border");
+        }
         // Corners concentric with the fill's, which an unringed piece has
         if (piece.radius !== null) {
           const fillRadius = Math.max(0, pieceRadius - s / 2);
           expectClose(fill.radius, fillRadius, "fill corner");
-          if (s) {
-            expectClose(border.radius, fillRadius + left, "border corner");
-          }
-          expectClose(ring.radius, fillRadius + left + width, "ring corner");
+          expectClose(ring.radius, fillRadius + width, "ring corner");
           expectClose(piece.radius + s / 2, ring.radius, "piece corner");
+          // With a border, the same outer corners as an unringed piece
+          if (s && width === s) {
+            expectClose(piece.radius, pieceRadius, "unringed corner");
+          }
         }
       }
     });
@@ -250,13 +244,30 @@ for (const [name, t] of THEMES) {
   }
 }
 
-test("a ring is as thick in every theme, at least 2px", () => {
-  for (const strokeWidth of [0, 2, 4]) {
+test("a ring is as wide as the border, or the thinnest border", () => {
+  for (const strokeWidth of [1, 2, 4]) {
     assert.equal(
       getPieceRing(160, strokeWidth, 8, 30).piece.width,
-      Math.round(160 * 0.025),
+      strokeWidth,
     );
-    assert.equal(getPieceRing(20, strokeWidth, 1, 30).piece.width, 2);
+  }
+  // Without a border, a piece-border-width of 1's, and at least 1px
+  assert.equal(
+    getPieceRing(160, 0, 8, 30).piece.width,
+    getPieceStrokeWidth(1, 160),
+  );
+  assert.equal(getPieceRing(24, 0, 1, 30).piece.width, 1);
+});
+
+test("a ring has no layer of the border's colour", () => {
+  for (const strokeWidth of [0, 2]) {
+    const ring = getPieceRing(160, strokeWidth, 8, 30);
+    for (const { layers } of [ring.piece, ring.wall]) {
+      assert.deepEqual(
+        layers.map(({ color }) => color),
+        ["primary", "fill"],
+      );
+    }
   }
 });
 
@@ -275,4 +286,38 @@ test("a standing stone keeps a third of its width unringed", () => {
     const outer = wallSize + strokeWidth;
     assert.ok(outer - 2 * width >= outer / 3 - 1e-9);
   }
+});
+
+// The squares' highlight: an SVG's count of the primary colour's square
+// highlights is not ours to parse, so compare whole drawings
+const svgOf = (extra) =>
+  TPStoSVGString(options(SPREAD, theme("classic"), extra));
+const pngOf = (extra) =>
+  TPStoCanvas(options(SPREAD, theme("classic"), extra))
+    .toBuffer("image/png")
+    .toString("base64");
+
+test("hlPieces alone outlines the pieces instead of highlighting the squares", () => {
+  for (const draw of [svgOf, pngOf]) {
+    assert.equal(draw({}), draw({ hlSquares: false }));
+    assert.notEqual(draw({}), draw({ hlPieces: false }));
+  }
+});
+
+test("hlSquares given with hlPieces shows both", () => {
+  for (const draw of [svgOf, pngOf]) {
+    for (const on of [true, "true"]) {
+      const both = draw({ hlSquares: on });
+      // not the pieces alone, nor the squares alone
+      assert.notEqual(both, draw({}));
+      assert.notEqual(both, draw({ hlPieces: false, hlSquares: true }));
+    }
+    assert.equal(draw({ hlSquares: undefined }), draw({}));
+  }
+});
+
+test("both highlights survive options sanitized twice", () => {
+  const once = options(SPREAD, theme("classic"), { hlSquares: true });
+  const first = TPStoSVGString(once);
+  assert.equal(TPStoSVGString(once), first);
 });

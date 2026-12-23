@@ -1,0 +1,58 @@
+{
+  "canary": {
+    "svg": "73976f4acbc3d215b64f5c420e74a1b27e6a01e2a53bc0528a367f0fc98a5529",
+    "png": "30ce713e9da4263664c23c6e03d0190583db81b746121ea7efe0d74815ab7b8d"
+  },
+  "hashes": {
+    "5x5 padding horizontal svg": "2b5d75b62b87e6e5b68621435894ddd88ae4353b17e3b3bfdf3ac9dcc965f9d3",
+    "5x5 padding horizontal png": "6f7841ac3b81b94d6394f0f16925b3a7c366bf216f0246653a48fe335bf491a3",
+    "5x5 padding vertical, small labels svg": "550abc8b12027275761b7ae120304687f413a1eee85969b37aafded2dfe1783e",
+    "5x5 padding vertical, small labels png": "e1418a86117f3c8dcc528cb424ed19e7a163d2c0d336aadec0935a15e32cde6a",
+    "5x5 padding vertical, no labels svg": "b426adf820aac442b26d03f7d5be2c55acc43bd7899afa40d7fe700539ec042c",
+    "5x5 padding vertical, no labels png": "e8c8d17a7b57c6440b5e99b49bf4222dfdd1ab433e3f0157f50cb4d814ddb21b",
+    "5x5 padding vertical, no reserves svg": "1588972080de2ee26640961b60fffd3eac336112603684b052339d2fac2de73c",
+    "5x5 padding vertical, no reserves png": "53d15b145e0d5dc6875b6ab907f8cdf553b855bcb0a89c3eaaf86b60ee0246c4",
+    "5x5 no padding horizontal svg": "f4272e270ed39a8b24d937728d9ecd980bfce257af7b3f4b12454305ede122dd",
+    "5x5 no padding horizontal png": "edb7098756a58760a9e7c2ddfc0464da8856ffc6e14e19978620ff7477941379",
+    "5x5 no padding vertical, small labels svg": "0d036620ef5f9161ca6b83f7ec0ce1716ba4d64b67eddb478ced086adb62cf84",
+    "5x5 no padding vertical, small labels png": "e1eff49f72d9456b8771e1f500e6f77d1afce52dcd1aa5d39736d81e5a1ad93b",
+    "5x5 no padding vertical, no labels svg": "3f0281488fd4a8a089214845b7efb1aee681240823d7162a87ddfe2fc9dc3768",
+    "5x5 no padding vertical, no labels png": "ad4d7739251a88c904c8d433ab13a939101ed7286b92028c7f8500d0e0f8e430",
+    "5x5 no padding vertical, no reserves svg": "8fd8837a6509e2e8da059a81fc8a7d2f99db6ee61ce73a5d6798840ae1353d0a",
+    "5x5 no padding vertical, no reserves png": "2cfbb0350deb0d65ca5b7bc98535d712bd5c2ac3157956066d9dbab30327140a",
+    "8x8 padding horizontal svg": "78781934e5a04468f69d1c60dea0738b5d2bafde04d6fc648b0543ec3a2648b6",
+    "8x8 padding horizontal png": "d78b2bb1586c1151da9cb65bdaeb0ee189d612744ae15fdda60694afbaab10d4",
+    "8x8 padding vertical, small labels svg": "25ab63d842aa990e9b4fe0fc2b4f0aefb6fe6ffe2387e1e0bec61d0ffeb4c25a",
+    "8x8 padding vertical, small labels png": "4b5955bda6dfc5c6d3671b3c2f050f3fba0507243b7cbb51be74912961da62ba",
+    "8x8 padding vertical, no labels svg": "0abe94ebee732e9b0510cb43d8f0b069d3b39828762b6877de135fcb44503f89",
+    "8x8 padding vertical, no labels png": "90e064d2127649d1503b022da45d0b1178da942cc6a25e25782ca7af9110530f",
+    "8x8 padding vertical, no reserves svg": "520a6a02872afad1785cd2940451428daeda1982b285c152f1abbe1b58094790",
+    "8x8 padding vertical, no reserves png": "55ec482d20f39b05da9183cfa9dda4d5767e7d3c5b2c00e735509d187a07ce37",
+    "8x8 no padding horizontal svg": "e846380685bf2ae439929660cd697786739d5da9b6839f851e238d311ccea83b",
+    "8x8 no padding horizontal png": "83ee9bc6e16d1a1bc21b06bc25ebdd735e0e1f983916b50088746df5aeed4303",
+    "8x8 no padding vertical, small labels svg": "54208278bbe3948a4226a991168e9055cf0c34175e995a8aad967b3138757fda",
+    "8x8 no padding vertical, small labels png": "07c410051036bfacdbe586fc8555cff71ee339c93ad74970d6ed9d79f1f92406",
+    "8x8 no padding vertical, no labels svg": "256f56a0288cf22cb61b3c4e53386522062c2971a830c7f170ab2c40ea67d1b3",
+    "8x8 no padding vertical, no labels png": "3833b6605b69e0dd77e9fab9df43b1e0a8f27d111a4cbb6a63b29d2e981852c9",
+    "8x8 no padding vertical, no reserves svg": "5bbe77ba63fafbacd47c517c595c5282f0c3b3497082b8679bbdab25e34dec01",
+    "8x8 no padding vertical, no reserves png": "d6a27132667dbf17ccacb5b16c80c3b92b8483a93c92ef156db81fb8bec6c44c"
+  },
+  "sizes": {
+    "5x5 padding changed": [
+      540,
+      732
+    ],
+    "5x5 no padding changed": [
+      516,
+      708
+    ],
+    "8x8 padding changed": [
+      540,
+      696
+    ],
+    "8x8 no padding changed": [
+      516,
+      672
+    ]
+  }
+}
