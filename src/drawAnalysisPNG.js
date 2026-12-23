@@ -27,7 +27,7 @@ export function drawAnalysis(
   });
   if (!prepared) return;
 
-  const { size, layoutParams, placements, arrows, getStackHeight, getStackInfo } = prepared;
+  const { size, layoutParams, placements, arrows, getStackHeight, getStackInfo, getStackColors } = prepared;
 
   const ghostStrokeWidth = Math.round(
     theme.vars["piece-border-width"] * squareSize * 0.013 * 0.5
@@ -164,9 +164,11 @@ export function drawAnalysis(
 
     const arrowColor = getPlayerFlatOpaqueColor(theme, plyColor);
     const borderColor = getPieceBorderColor(theme, plyColor, "flat");
-    const textColor = theme[`player${plyColor}FlatDark`]
-      ? theme.colors.textLight
-      : theme.colors.textDark;
+    // A count's colour on a player's flat: a drop's player, else the mover's
+    const getTextColor = (color) =>
+      theme[`player${color || plyColor}FlatDark`]
+        ? theme.colors.textLight
+        : theme.colors.textDark;
     const strokeScale =
       scale === null || scale === undefined ? getStrengthScale(strength) : scale;
     const coreLineWidth = lineWidth * strokeScale;
@@ -198,6 +200,27 @@ export function drawAnalysis(
       octx.lineJoin = "round";
     }
 
+    const drops = computeArrowDrops(
+      geometry,
+      layoutParams,
+      squareSize,
+      getStackHeight,
+      getStackColors
+    );
+
+    // Draw the pickup triangle under the arrowhead, which covers its tip
+    // where a short arrow's reaches that far
+    if (drops) {
+      const { pickupTriangle } = drops;
+      octx.beginPath();
+      octx.moveTo(pickupTriangle.tipX, pickupTriangle.tipY);
+      octx.lineTo(pickupTriangle.lx, pickupTriangle.ly);
+      octx.lineTo(pickupTriangle.rx, pickupTriangle.ry);
+      octx.closePath();
+      octx.fill();
+      if (hasArrowBorder) octx.stroke();
+    }
+
     // Draw arrowhead
     octx.beginPath();
     octx.moveTo(finalTipX, finalTipY);
@@ -207,29 +230,13 @@ export function drawAnalysis(
     octx.fill();
     if (hasArrowBorder) octx.stroke();
 
-    const drops = computeArrowDrops(
-      geometry,
-      layoutParams,
-      squareSize,
-      getStackHeight
-    );
     if (drops) {
       const {
-        dropR,
         dropFontSize,
-        pickupTriangle,
         pickupLabel,
         intermediateDrops,
         finalDropLabel,
       } = drops;
-
-      octx.beginPath();
-      octx.moveTo(pickupTriangle.tipX, pickupTriangle.tipY);
-      octx.lineTo(pickupTriangle.lx, pickupTriangle.ly);
-      octx.lineTo(pickupTriangle.rx, pickupTriangle.ry);
-      octx.closePath();
-      octx.fill();
-      if (hasArrowBorder) octx.stroke();
 
       if (pickupLabel) {
         textItems.push({
@@ -241,16 +248,12 @@ export function drawAnalysis(
       }
 
       intermediateDrops.forEach((drop) => {
-        octx.beginPath();
-        octx.arc(drop.x, drop.y, dropR, 0, 2 * Math.PI);
-        octx.closePath();
-        octx.fill();
-        if (hasArrowBorder) octx.stroke();
         textItems.push({
           x: drop.x,
           y: drop.y,
           text: drop.text,
           size: dropFontSize,
+          color: drop.color,
         });
       });
 
@@ -260,21 +263,50 @@ export function drawAnalysis(
           y: finalDropLabel.y,
           text: finalDropLabel.text,
           size: dropFontSize,
+          color: finalDropLabel.color,
         });
       }
     }
 
     // Draw core line over arrowhead/markers to cover their borders
-    octx.strokeStyle = arrowColor;
-    octx.lineWidth = coreLineWidth;
-    octx.lineCap = "round";
-    octx.beginPath();
-    octx.moveTo(x1, y1);
-    octx.lineTo(baseX, baseY);
-    octx.stroke();
+    // (a line with no length, on a short arrow, is the dot its round ends
+    // make, which clears the arrowhead's border from behind the count)
+    if (x1 === baseX && y1 === baseY) {
+      octx.fillStyle = arrowColor;
+      octx.beginPath();
+      octx.arc(baseX, baseY, coreLineWidth / 2, 0, 2 * Math.PI);
+      octx.fill();
+    } else {
+      octx.strokeStyle = arrowColor;
+      octx.lineWidth = coreLineWidth;
+      octx.lineCap = "round";
+      octx.beginPath();
+      octx.moveTo(x1, y1);
+      octx.lineTo(baseX, baseY);
+      octx.stroke();
+    }
+
+    // Draw the drops' discs over the line, which would otherwise cross
+    // them: each keeps its whole border, and its own colour where that's
+    // the other player's
+    if (drops) {
+      drops.intermediateDrops.forEach((drop) => {
+        const color = drop.color || plyColor;
+        octx.fillStyle = getPlayerFlatOpaqueColor(theme, color);
+        octx.beginPath();
+        octx.arc(drop.x, drop.y, drops.dropR, 0, 2 * Math.PI);
+        octx.closePath();
+        octx.fill();
+        if (hasArrowBorder) {
+          octx.strokeStyle = getPieceBorderColor(theme, color, "flat");
+          octx.lineWidth = borderWidth;
+          octx.stroke();
+        }
+      });
+    }
 
     textItems.forEach((item) => {
-      octx.fillStyle = textColor;
+      octx.fillStyle = getTextColor(item.color);
       octx.font = `${item.size}px ${options.font}`;
       octx.textAlign = "center";
       octx.textBaseline = "middle";
