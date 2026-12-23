@@ -59,12 +59,85 @@ function computeCanvasDimensions(pieceSize, board, options, theme) {
 
   const width = unplayedWidth + axisSize + boardSize + padding * 2;
   const height =
-    headerHeight + axisSize + boardSize + unplayedHeight + padding * 2;
+    headerHeight +
+    axisSize +
+    boardSize +
+    unplayedHeight +
+    getReserveGapExtra(options, { axisSize, padding }) +
+    padding * 2;
 
   return { width, height };
 }
 
-function coordToCanvas(coord, { size, transform, squareSize, padding, axisSize, headerHeight }) {
+// The gap between the board's bottom edge and the reserve panel's top edge,
+// where the large x-axis letters sit between them (vertical layout, reserves):
+// the letters' height and the padding. Zero where the panel joins the board.
+function getReserveGap(options, { axisSize, padding }) {
+  return options.verticalLayout && options.unplayedPieces && axisSize
+    ? axisSize + padding
+    : 0;
+}
+
+// How much taller the gap makes the image than the letters' height alone
+function getReserveGapExtra(options, { axisSize, padding }) {
+  const gap = getReserveGap(options, { axisSize, padding });
+  return gap ? gap - axisSize : 0;
+}
+
+// Where the letters in that gap are centred, below the board's bottom edge:
+// the gap's middle, which centres their line box, as the row numbers are
+function getReserveLettersY(options, { axisSize, padding }) {
+  return getReserveGap(options, { axisSize, padding }) / 2;
+}
+
+// The panel behind the unplayed pieces: beside the board, or below it in
+// vertical layout, joined to the board's edge as one rounded shape. In
+// vertical layout with the large axis labels, the x-axis letters sit directly
+// under the board instead, and the panel below them (the letters' height and
+// the padding lower) is a rounded rectangle of its own.
+function getUnplayedPanelRect(
+  options,
+  {
+    padding,
+    axisSize,
+    headerHeight,
+    boardSize,
+    boardRadius,
+    unplayedWidth,
+    unplayedHeight,
+  },
+) {
+  if (!options.verticalLayout) {
+    return {
+      x: padding + axisSize + boardSize,
+      y: padding + headerHeight,
+      width: unplayedWidth,
+      height: boardSize,
+      corners: { tr: boardRadius, br: boardRadius },
+      joined: true,
+    };
+  }
+  const joined = !axisSize;
+  return {
+    x: padding + axisSize,
+    y:
+      padding +
+      headerHeight +
+      boardSize +
+      getReserveGap(options, { axisSize, padding }),
+    width: boardSize,
+    height: unplayedHeight,
+    corners: joined
+      ? { bl: boardRadius, br: boardRadius }
+      : { tl: boardRadius, tr: boardRadius, bl: boardRadius, br: boardRadius },
+    joined,
+  };
+}
+
+function coordToCanvas(
+  coord,
+  { size, transform, squareSize, padding, axisSize, headerHeight },
+) {
   const bx = "abcdefgh".indexOf(coord[0]);
   const by = parseInt(coord.slice(1), 10) - 1;
   const { x: col, y: row } = transformBoardXY(
@@ -201,3 +274,7 @@ exports.getPieceRing = getPieceRing;
 exports.withAlpha = withAlpha;
 exports.limitText = limitText;
 exports.roundRect = roundRect;
+exports.getReserveGap = getReserveGap;
+exports.getReserveGapExtra = getReserveGapExtra;
+exports.getReserveLettersY = getReserveLettersY;
+exports.getUnplayedPanelRect = getUnplayedPanelRect;

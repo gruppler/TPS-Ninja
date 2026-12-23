@@ -1,6 +1,9 @@
 const {
   getPieceRing,
   getStackOffset,
+  getReserveGap,
+  getReserveLettersY,
+  getUnplayedPanelRect,
   withAlpha,
 } = require("./drawUtils");
 const { isDark, compositeColors } = require("./colors");
@@ -17,15 +20,7 @@ function drawAxisLabelsSvg(
   options,
   board,
   theme,
-  {
-    fontSize,
-    squareSize,
-    padding,
-    axisSize,
-    headerHeight,
-    boardSize,
-    unplayedHeight,
-  },
+  { fontSize, squareSize, padding, axisSize, headerHeight, boardSize },
 ) {
   let cols = "abcdefgh".substring(0, board.size).split("");
   let rows = "12345678".substring(0, board.size).split("");
@@ -56,13 +51,18 @@ function drawAxisLabelsSvg(
     const filterId = "axisLabelShadow";
     svg.shadowFilter(filterId, 0, fontSize * 0.05, fontSize * 0.1, shadowColor);
 
-    // In vertical layout, column labels appear below the reserves strip
+    // Column labels sit directly under the board. In vertical layout the
+    // reserves panel is below them, and they're centred in the gap between
+    const gap = getReserveGap(options, { axisSize, padding });
     const colLabelY =
       padding +
       headerHeight +
       boardSize +
-      (options.verticalLayout ? unplayedHeight : 0) +
-      (padding ? (axisSize + padding) / 2 : axisSize);
+      (gap
+        ? getReserveLettersY(options, { axisSize, padding })
+        : padding
+          ? (axisSize + padding) / 2
+          : axisSize);
 
     for (let i = 0; i < board.size; i++) {
       const coord = [xAxis[i], yAxis[i]];
@@ -76,7 +76,7 @@ function drawAxisLabelsSvg(
           fontSize,
           fontFamily: options.font,
           textAnchor: "middle",
-          dy: padding ? "0.35em" : "0",
+          dy: padding || gap ? "0.35em" : "0",
           filter: filterId,
         },
       );
@@ -713,27 +713,21 @@ function applySwapOpeningPiecesSvg(pieces, board, options, color, type) {
 // scaled to a fractional size the two can land on different sides of a pixel,
 // leaving a line of background between them. The panel is drawn before the
 // board and runs underneath it, so the board's own edge is the only one there.
+// A panel apart from the board, below the x-axis letters, is drawn as it is.
 function drawUnplayedPanelSvg(svg, options, theme, dims) {
-  const {
-    padding,
-    axisSize,
-    headerHeight,
-    boardSize,
-    boardRadius,
-    unplayedWidth,
-    unplayedHeight,
-  } = dims;
+  const { boardSize } = dims;
+  const panel = getUnplayedPanelRect(options, dims);
+  const rect = { ...panel };
+  if (panel.joined && options.verticalLayout) {
+    rect.y -= boardSize;
+    rect.height += boardSize;
+  } else if (panel.joined) {
+    rect.x -= boardSize;
+    rect.width += boardSize;
+  }
 
   svg.path(
-    svg.roundRectPath(
-      axisSize + padding,
-      headerHeight + padding,
-      boardSize + (options.verticalLayout ? 0 : unplayedWidth),
-      boardSize + (options.verticalLayout ? unplayedHeight : 0),
-      options.verticalLayout
-        ? { bl: boardRadius, br: boardRadius }
-        : { tr: boardRadius, br: boardRadius },
-    ),
+    svg.roundRectPath(rect.x, rect.y, rect.width, rect.height, rect.corners),
     { fill: theme.colors.board3 },
   );
 
@@ -777,7 +771,7 @@ function drawUnplayedPiecesSvg(
   if (options.verticalLayout) {
     const isDBS = options.opening === "double black stack";
     const panelCenterY = Math.round(
-      padding + headerHeight + boardSize + unplayedHeight / 2,
+      getUnplayedPanelRect(options, dims).y + unplayedHeight / 2,
     );
     const boardLeftX = padding + axisSize;
     const scale = board.size / 2 - 1 + 0.125;

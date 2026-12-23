@@ -1,4 +1,4 @@
-const { roundRect } = require("./drawUtils");
+const { getUnplayedPanelRect, roundRect } = require("./drawUtils");
 const { isDark } = require("./colors");
 
 function toFiniteNumber(value) {
@@ -350,31 +350,26 @@ function getEvaluationBarRect(options, dims) {
     return null;
   }
 
-  const { padding, axisSize, boardSize, unplayedWidth, unplayedHeight, headerHeight } = dims;
-
-  if (options.verticalLayout) {
-    return {
-      x: padding + axisSize,
-      y: padding + headerHeight + boardSize,
-      width: boardSize,
-      height: unplayedHeight,
-      wdl,
-      evaluation,
-      showWdlSegments,
-      horizontal: true,
-    };
-  }
-
+  // The bar tints the panel behind the unplayed pieces, and takes its shape
+  const panel = getUnplayedPanelRect(options, dims);
   return {
-    x: padding + axisSize + boardSize,
-    y: padding + headerHeight,
-    width: unplayedWidth,
-    height: boardSize,
+    x: panel.x,
+    y: panel.y,
+    width: panel.width,
+    height: panel.height,
+    corners: Object.keys(panel.corners),
+    joined: panel.joined,
     wdl,
     evaluation,
     showWdlSegments,
-    horizontal: false,
+    horizontal: !!options.verticalLayout,
   };
+}
+
+// The bar's rounded corners: the panel's, no rounder than the bar is wide
+function barCorners(bar, dims) {
+  const radius = Math.min(dims.boardRadius || 0, bar.width, bar.height);
+  return Object.fromEntries(bar.corners.map((corner) => [corner, radius]));
 }
 
 function drawEvaluationBarCanvas(ctx, options, theme, dims) {
@@ -383,10 +378,7 @@ function drawEvaluationBarCanvas(ctx, options, theme, dims) {
     return;
   }
 
-  const radius = Math.min(dims.boardRadius || 0, bar.width, bar.height);
-  const corners = bar.horizontal
-    ? { bl: radius, br: radius }
-    : { tr: radius, br: radius };
+  const corners = barCorners(bar, dims);
 
   ctx.save();
   roundRect(ctx, bar.x, bar.y, bar.width, bar.height, corners);
@@ -425,20 +417,17 @@ function drawEvaluationBarSvg(svg, options, theme, dims) {
     return;
   }
 
-  const radius = Math.min(dims.boardRadius || 0, bar.width, bar.height);
-  const corners = bar.horizontal
-    ? { bl: radius, br: radius }
-    : { tr: radius, br: radius };
+  const corners = barCorners(bar, dims);
 
   // The bar tints the panel behind the unplayed pieces, and like that panel
   // it's drawn before the board and runs underneath it, so that no line of
   // bare panel shows between the two once the SVG is scaled to a fractional
-  // size (see drawUnplayedPanelSvg).
+  // size (see drawUnplayedPanelSvg). A panel apart from the board doesn't.
   const fill = { ...bar };
-  if (bar.horizontal) {
+  if (bar.joined && bar.horizontal) {
     fill.y -= dims.boardSize;
     fill.height += dims.boardSize;
-  } else {
+  } else if (bar.joined) {
     fill.x -= dims.boardSize;
     fill.width += dims.boardSize;
   }

@@ -2,7 +2,12 @@ const fs = require("fs");
 const { Board } = require("./Board");
 const { Ply } = require("./Ply");
 const { isArray, isString, last } = require("lodash");
-const { pieceSizes, textSizes, getPieceStrokeWidth } = require("./drawUtils");
+const {
+  pieceSizes,
+  textSizes,
+  getPieceStrokeWidth,
+  getReserveGapExtra,
+} = require("./drawUtils");
 const { sanitizeOptions } = require("./options");
 const { parseTheme } = require("./parseTheme");
 const { SvgBuilder } = require("./SvgBuilder");
@@ -135,7 +140,12 @@ const TPStoSVGString = function (options = {}) {
 
   const canvasWidth = unplayedWidth + axisSize + boardSize + padding * 2;
   const canvasHeight =
-    headerHeight + axisSize + boardSize + unplayedHeight + padding * 2;
+    headerHeight +
+    axisSize +
+    boardSize +
+    unplayedHeight +
+    getReserveGapExtra(options, { axisSize, padding }) +
+    padding * 2;
 
   if (options.transparent) {
     options.bgAlpha = 0;

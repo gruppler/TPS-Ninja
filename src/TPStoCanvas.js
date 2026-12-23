@@ -7,6 +7,7 @@ const {
   textSizes,
   computeCanvasDimensions,
   getPieceStrokeWidth,
+  getReserveGapExtra,
 } = require("./drawUtils");
 const { sanitizeOptions } = require("./options");
 const { parseTheme } = require("./parseTheme");
@@ -130,7 +131,12 @@ const TPStoCanvas = function (options = {}) {
 
   const canvasWidth = unplayedWidth + axisSize + boardSize + padding * 2;
   const canvasHeight =
-    headerHeight + axisSize + boardSize + unplayedHeight + padding * 2;
+    headerHeight +
+    axisSize +
+    boardSize +
+    unplayedHeight +
+    getReserveGapExtra(options, { axisSize, padding }) +
+    padding * 2;
 
   if (options.transparent) {
     options.bgAlpha = 0;
