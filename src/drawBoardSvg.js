@@ -1,4 +1,15 @@
-import { getPieceRing, getStackOffset, withAlpha } from "./drawUtils.js";
+import {
+  getAxisLabels,
+  getFullLettersBaseline,
+  getPieceRing,
+  getStackOffset,
+  getReserveGap,
+  getReserveLettersY,
+  getUnplayedPanelRect,
+  getVerticalReserveCentre,
+  isFullLayout,
+  withAlpha,
+} from "./drawUtils.js";
 import { isDark, compositeColors } from "./colors.js";
 import { drawEvaluationBarSvg } from "./drawEvaluationBar.js";
 import {
@@ -20,23 +31,10 @@ export function drawAxisLabelsSvg(
     axisSize,
     headerHeight,
     boardSize,
-    unplayedHeight,
+    fullBands,
   },
 ) {
-  let cols = "abcdefgh".substring(0, board.size).split("");
-  let rows = "12345678".substring(0, board.size).split("");
-  const yAxis = options.transform[0] % 2 ? cols : rows;
-  if (options.transform[0] === 1 || options.transform[0] === 2) {
-    yAxis.reverse();
-  }
-  const xAxis = options.transform[0] % 2 ? rows : cols;
-  if (
-    options.transform[1]
-      ? options.transform[0] === 0 || options.transform[0] === 1
-      : options.transform[0] === 2 || options.transform[0] === 3
-  ) {
-    xAxis.reverse();
-  }
+  const { xAxis, yAxis } = getAxisLabels(options, board.size);
 
   // Draw large axis labels
   if (!options.axisLabelsSmall) {
@@ -52,13 +50,20 @@ export function drawAxisLabelsSvg(
     const filterId = "axisLabelShadow";
     svg.shadowFilter(filterId, 0, fontSize * 0.05, fontSize * 0.1, shadowColor);
 
-    // In vertical layout, column labels appear below the reserves strip
+    // Column labels sit directly under the board. In vertical layout the
+    // reserves panel is below them, and they're centred in the gap between
+    const gap = getReserveGap(options, { axisSize, padding, fullBands });
     const colLabelY =
       padding +
       headerHeight +
       boardSize +
-      (options.verticalLayout ? unplayedHeight : 0) +
-      (padding ? (axisSize + padding) / 2 : axisSize);
+      (fullBands
+        ? getFullLettersBaseline(fullBands)
+        : gap
+          ? getReserveLettersY(options, { axisSize, padding })
+          : padding
+            ? (axisSize + padding) / 2
+            : axisSize);
 
     for (let i = 0; i < board.size; i++) {
       const coord = [xAxis[i], yAxis[i]];
@@ -72,7 +77,8 @@ export function drawAxisLabelsSvg(
           fontSize,
           fontFamily: options.font,
           textAnchor: "middle",
-          dy: padding ? "0.35em" : "0",
+          // (under Full, on its baseline)
+          dy: fullBands ? undefined : padding || gap ? "0.35em" : "0",
           filter: filterId,
         },
       );
@@ -709,27 +715,21 @@ function applySwapOpeningPiecesSvg(pieces, board, options, color, type) {
 // scaled to a fractional size the two can land on different sides of a pixel,
 // leaving a line of background between them. The panel is drawn before the
 // board and runs underneath it, so the board's own edge is the only one there.
+// A panel apart from the board, below the x-axis letters, is drawn as it is.
 export function drawUnplayedPanelSvg(svg, options, theme, dims) {
-  const {
-    padding,
-    axisSize,
-    headerHeight,
-    boardSize,
-    boardRadius,
-    unplayedWidth,
-    unplayedHeight,
-  } = dims;
+  const { boardSize } = dims;
+  const panel = getUnplayedPanelRect(options, dims);
+  const rect = { ...panel };
+  if (panel.joined && options.verticalLayout) {
+    rect.y -= boardSize;
+    rect.height += boardSize;
+  } else if (panel.joined) {
+    rect.x -= boardSize;
+    rect.width += boardSize;
+  }
 
   svg.path(
-    svg.roundRectPath(
-      axisSize + padding,
-      headerHeight + padding,
-      boardSize + (options.verticalLayout ? 0 : unplayedWidth),
-      boardSize + (options.verticalLayout ? unplayedHeight : 0),
-      options.verticalLayout
-        ? { bl: boardRadius, br: boardRadius }
-        : { tr: boardRadius, br: boardRadius },
-    ),
+    svg.roundRectPath(rect.x, rect.y, rect.width, rect.height, rect.corners),
     { fill: theme.colors.board3 },
   );
 
@@ -772,11 +772,11 @@ export function drawUnplayedPiecesSvg(
 
   if (options.verticalLayout) {
     const isDBS = options.opening === "double black stack";
-    const panelCenterY = Math.round(
-      padding + headerHeight + boardSize + unplayedHeight / 2,
-    );
+    const panel = getUnplayedPanelRect(options, dims);
     const boardLeftX = padding + axisSize;
-    const scale = board.size / 2 - 1 + 0.125;
+    // Under the Full vertical layout style, each player's pieces in a line
+    // of their own across the panel
+    const full = isFullLayout(options);
 
     const allPiecesToDraw = [];
     [1, 2].forEach((color) => {
@@ -815,23 +815,31 @@ export function drawUnplayedPiecesSvg(
             ratio = (totalSC - stackIndex - capsSC - 1 + dbsX) / denom;
           }
           ratio = Math.max(0, Math.min(1, ratio));
-          const xBase = scale * ratio;
-          let xInSquares;
-          if (stackColor === 1) {
-            xInSquares = scale - xBase;
-          } else {
-            xInSquares = board.size / 2 - 0.125 + xBase;
-          }
-          const cx = Math.round(
-            boardLeftX + xInSquares * squareSize + squareSize / 2,
+          const centre = getVerticalReserveCentre(
+            options,
+            board.size,
+            ratio,
+            stackColor,
+            { squareSize, boardLeftX, panel, unplayedHeight },
           );
-          allPiecesToDraw.push({ piece, cx, cy: panelCenterY, ratio });
+          allPiecesToDraw.push({
+            piece,
+            cx: centre.x,
+            cy: centre.y,
+            ratio,
+            stackColor,
+          });
         });
       });
     });
 
     // Sort ascending so innermost (ratio=0) are drawn first (behind) and cap/outermost (ratio=1) last (on top)
-    allPiecesToDraw.sort((a, b) => a.ratio - b.ratio);
+    // (under Full, player 1's line first, behind player 2's)
+    allPiecesToDraw.sort((a, b) =>
+      full && a.stackColor !== b.stackColor
+        ? a.stackColor - b.stackColor
+        : a.ratio - b.ratio,
+    );
 
     const hasBorder = theme.vars["piece-border-width"] > 0;
     allPiecesToDraw.forEach(({ piece, cx, cy }) => {

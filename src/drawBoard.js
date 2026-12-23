@@ -1,6 +1,13 @@
 import {
+  getAxisLabels,
+  getFullLettersBaseline,
   getPieceRing,
+  getReserveGap,
+  getReserveLettersY,
   getStackOffset,
+  getUnplayedPanelRect,
+  getVerticalReserveCentre,
+  isFullLayout,
   roundRect,
   withAlpha,
 } from "./drawUtils.js";
@@ -25,23 +32,10 @@ export function drawAxisLabels(
     axisSize,
     headerHeight,
     boardSize,
-    unplayedHeight,
+    fullBands,
   },
 ) {
-  let cols = "abcdefgh".substring(0, board.size).split("");
-  let rows = "12345678".substring(0, board.size).split("");
-  const yAxis = options.transform[0] % 2 ? cols : rows;
-  if (options.transform[0] === 1 || options.transform[0] === 2) {
-    yAxis.reverse();
-  }
-  const xAxis = options.transform[0] % 2 ? rows : cols;
-  if (
-    options.transform[1]
-      ? options.transform[0] === 0 || options.transform[0] === 1
-      : options.transform[0] === 2 || options.transform[0] === 3
-  ) {
-    xAxis.reverse();
-  }
+  const { xAxis, yAxis } = getAxisLabels(options, board.size);
 
   // Draw large axis labels
   if (!options.axisLabelsSmall) {
@@ -57,16 +51,27 @@ export function drawAxisLabels(
       theme.secondaryDark || options.bgAlpha < 0.5
         ? theme.colors.textLight
         : theme.colors.textDark;
-    // In vertical layout, column labels appear below the reserves strip
+    // Column labels sit directly under the board. In vertical layout the
+    // reserves panel is below them, and they're centred in the gap between
+    const gap = getReserveGap(options, { axisSize, padding, fullBands });
     const colLabelY =
       padding +
       headerHeight +
       boardSize +
-      (options.verticalLayout ? unplayedHeight : 0) +
-      (padding ? (axisSize + padding) / 2 : axisSize);
+      (fullBands
+        ? getFullLettersBaseline(fullBands)
+        : gap
+          ? getReserveLettersY(options, { axisSize, padding })
+          : padding
+            ? (axisSize + padding) / 2
+            : axisSize);
     for (let i = 0; i < board.size; i++) {
       const coord = [xAxis[i], yAxis[i]];
-      ctx.textBaseline = padding ? "middle" : "bottom";
+      ctx.textBaseline = fullBands
+        ? "alphabetic"
+        : padding || gap
+          ? "middle"
+          : "bottom";
       ctx.textAlign = "center";
       ctx.fillText(
         coord[0],
@@ -608,33 +613,24 @@ export function drawUnplayedPieces(
     axisSize,
     headerHeight,
     boardSize,
-    boardRadius,
-    unplayedWidth,
     unplayedHeight,
   } = dims;
 
+  // Panel beside the board, or below it
+  const panel = getUnplayedPanelRect(options, dims);
+  ctx.fillStyle = theme.colors.board3;
+  roundRect(ctx, panel.x, panel.y, panel.width, panel.height, panel.corners);
+  ctx.fill();
+
+  drawEvaluationBarCanvas(ctx, options, theme, dims);
+
   if (options.verticalLayout) {
-    // Panel below the board
-    ctx.fillStyle = theme.colors.board3;
-    roundRect(
-      ctx,
-      axisSize + padding,
-      headerHeight + padding + boardSize,
-      boardSize,
-      unplayedHeight,
-      { bl: boardRadius, br: boardRadius },
-    );
-    ctx.fill();
-
-    drawEvaluationBarCanvas(ctx, options, theme, dims);
-
     const isDBS = options.opening === "double black stack";
     const dbsExtra = isDBS ? 1 : 0;
-    const panelCenterY = Math.round(
-      padding + headerHeight + boardSize + unplayedHeight / 2,
-    );
     const boardLeftX = padding + axisSize;
-    const scale = board.size / 2 - 1 + 0.125;
+    // Under the Full vertical layout style, each player's pieces in a line
+    // of their own across the panel
+    const full = isFullLayout(options);
 
     // Collect all pieces in draw order (outermost first = behind, innermost last = front)
     const allPiecesToDraw = [];
@@ -676,23 +672,31 @@ export function drawUnplayedPieces(
             ratio = (totalSC - stackIndex - capsSC - 1 + dbsX) / denom;
           }
           ratio = Math.max(0, Math.min(1, ratio));
-          const xBase = scale * ratio;
-          let xInSquares;
-          if (stackColor === 1) {
-            xInSquares = scale - xBase;
-          } else {
-            xInSquares = board.size / 2 - 0.125 + xBase;
-          }
-          const xPixel = Math.round(
-            boardLeftX + xInSquares * squareSize + squareSize / 2,
+          const centre = getVerticalReserveCentre(
+            options,
+            board.size,
+            ratio,
+            stackColor,
+            { squareSize, boardLeftX, panel, unplayedHeight },
           );
-          allPiecesToDraw.push({ piece, xPixel, ratio });
+          allPiecesToDraw.push({
+            piece,
+            xPixel: centre.x,
+            yPixel: centre.y,
+            ratio,
+            stackColor,
+          });
         });
       });
     });
 
     // Sort ascending so innermost (ratio=0) are drawn first (behind) and cap/outermost (ratio=1) last (on top)
-    allPiecesToDraw.sort((a, b) => a.ratio - b.ratio);
+    // (under Full, player 1's line first, behind player 2's)
+    allPiecesToDraw.sort((a, b) =>
+      full && a.stackColor !== b.stackColor
+        ? a.stackColor - b.stackColor
+        : a.ratio - b.ratio,
+    );
 
     // The ring on the pieces a placement not yet done will take
     const ring = getPieceRing(
@@ -702,9 +706,9 @@ export function drawUnplayedPieces(
       dims.wallSize,
     ).piece;
 
-    allPiecesToDraw.forEach(({ piece, xPixel }) => {
+    allPiecesToDraw.forEach(({ piece, xPixel, yPixel }) => {
       ctx.save();
-      ctx.translate(xPixel, panelCenterY);
+      ctx.translate(xPixel, yPixel);
       const type = getPieceType(piece);
       const isRinged = hlPieces.includes(piece);
       // The piece's shape, shrunk by `inset` on every side
@@ -753,19 +757,6 @@ export function drawUnplayedPieces(
   }
 
   // Horizontal layout (original)
-  ctx.fillStyle = theme.colors.board3;
-  roundRect(
-    ctx,
-    axisSize + padding + boardSize,
-    headerHeight + padding,
-    unplayedWidth,
-    boardSize,
-    { tr: boardRadius, br: boardRadius },
-  );
-  ctx.fill();
-
-  drawEvaluationBarCanvas(ctx, options, theme, dims);
-
   [1, 2].forEach((color) => {
     ctx.save();
     ctx.translate(

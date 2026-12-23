@@ -44,7 +44,12 @@ export const defaults = {
   wins2: null,
   delayAnalysis: false,
   verticalLayout: false,
+  // How the vertical layout is laid out (only with verticalLayout): as
+  // PTN Ninja's Vertical Layout Style names it, "compact" or "full"
+  verticalLayoutStyle: "compact",
 };
+
+export const verticalLayoutStyles = ["compact", "full"];
 
 export function sanitizeOptions(options) {
   if (
@@ -130,6 +135,11 @@ export function sanitizeOptions(options) {
           const value = Number(options[key]);
           options[key] = isNaN(value) ? null : Math.max(0, value);
         }
+      } else if (key === "verticalLayoutStyle") {
+        const style = String(options[key]).toLowerCase();
+        options[key] = verticalLayoutStyles.includes(style)
+          ? style
+          : defaults[key];
       } else if (key === "plies") {
         if (isString(options[key])) {
           options[key] = options[key].split(/[\s,]+/);
