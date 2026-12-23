@@ -695,3 +695,17 @@ exports.computeArrowDrops = computeArrowDrops;
 exports.getDropColors = getDropColors;
 exports.groupOverlappingArrows = groupOverlappingArrows;
 exports.getGroupOffsets = getGroupOffsets;
+
+// A suggested placement is outlined in the theme's primary colour, as PTN
+// Ninja outlines it: this wide, in squares
+const PLACEMENT_OUTLINE = 0.015;
+
+// The outline's width, and how far out from the piece's path to stroke it.
+// It lies wholly outside the piece's border, because the piece is see-through
+// when the suggestion is weak and would show an outline beneath it.
+function getPlacementOutline(squareSize, borderWidth) {
+  const width = Math.max(1, Math.round(squareSize * PLACEMENT_OUTLINE));
+  return { width, offset: (Math.max(0, borderWidth) + width) / 2 };
+}
+
+exports.getPlacementOutline = getPlacementOutline;

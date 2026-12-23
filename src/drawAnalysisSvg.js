@@ -2,6 +2,7 @@ const { coordToCanvas } = require("./drawUtils");
 const {
   computeArrowDrops,
   computeArrowGeometry,
+  getPlacementOutline,
   getPlayerFlatOpaqueColor,
   getStrengthScale,
   getGroupOffsets,
@@ -41,6 +42,12 @@ function drawAnalysisSvg(
     const offsets = getGroupOffsets(group.length, squareSize);
     const scale = 0.75;
     const ghostStrokeScaled = Math.round(ghostStrokeWidth * scale);
+    const outline = getPlacementOutline(squareSize, ghostStrokeScaled);
+    const outlineStyle = {
+      fill: "none",
+      stroke: theme.colors.primary,
+      strokeWidth: outline.width,
+    };
     const hasBorder = ghostStrokeScaled > 0;
 
     group.forEach((p, i) => {
@@ -71,6 +78,10 @@ function drawAnalysisSvg(
           strokeWidth: hasBorder ? ghostStrokeScaled : undefined,
           opacity: p.strength,
         });
+        svg.circle(cx, cy, r + outline.offset, {
+          ...outlineStyle,
+          opacity: p.strength,
+        });
       } else if (p.move.ply.specialPiece === "S") {
         const w = Math.round(squareSize * 0.1 * visualScale);
         const h = Math.round(squareSize * 0.35 * visualScale);
@@ -90,6 +101,16 @@ function drawAnalysisSvg(
             strokeWidth: hasBorder ? ghostStrokeScaled : undefined,
           }
         );
+        svg.path(
+          svg.roundRectPath(
+            Math.round(-w / 2) - outline.offset,
+            Math.round(-h / 2) - outline.offset,
+            w + outline.offset * 2,
+            h + outline.offset * 2,
+            wallRx + outline.offset
+          ),
+          outlineStyle
+        );
         svg.closeGroup();
       } else {
         const sz = Math.round(squareSize * 0.35 * visualScale);
@@ -102,6 +123,16 @@ function drawAnalysisSvg(
             strokeWidth: hasBorder ? ghostStrokeScaled : undefined,
             opacity: p.strength,
           }
+        );
+        svg.path(
+          svg.roundRectPath(
+            Math.round(cx - sz / 2) - outline.offset,
+            Math.round(cy - sz / 2) - outline.offset,
+            sz + outline.offset * 2,
+            sz + outline.offset * 2,
+            flatRx + outline.offset
+          ),
+          { ...outlineStyle, opacity: p.strength }
         );
       }
     });
