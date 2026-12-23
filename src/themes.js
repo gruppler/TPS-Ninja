@@ -668,3 +668,35 @@ exports.themes = [
     board2Dark: false,
   },
 ];
+
+// A piece's type, as the colours below take it: "flat", "wall" or "cap"
+exports.getPieceType = function (piece) {
+  return piece.isCapstone ? "cap" : piece.isStanding ? "wall" : "flat";
+};
+
+// The colour a player's piece of a type is filled with. A wall takes the
+// wall colour, or without one the special colour, which is the capstone's
+// own, so that a theme without a wall colour draws as it always has.
+exports.getPieceColor = function (theme, player, type) {
+  const c = theme.colors;
+  if (type === "cap") return c[`player${player}special`];
+  if (type === "wall")
+    return c[`player${player}wall`] || c[`player${player}special`];
+  return c[`player${player}flat`];
+};
+
+// The colour a player's piece of a type is bordered with. A capstone takes
+// the capstone border colour, or without one the border colour of the others.
+exports.getPieceBorderColor = function (theme, player, type) {
+  const c = theme.colors;
+  return (
+    (type === "cap" && c[`player${player}capborder`]) ||
+    c[`player${player}border`]
+  );
+};
+
+// Whether a player's piece of a type is dark, for text drawn on it
+exports.isPieceDark = function (theme, player, type) {
+  const name = { flat: "Flat", wall: "Wall", cap: "Special" }[type];
+  return theme[`player${player}${name}Dark`];
+};

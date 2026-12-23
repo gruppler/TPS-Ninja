@@ -1,25 +1,26 @@
 const {
   getPieceRing,
   getStackOffset,
+  getReserveGap,
+  getReserveLettersY,
+  getUnplayedPanelRect,
   withAlpha,
 } = require("./drawUtils");
 const { isDark, compositeColors } = require("./colors");
 const { drawEvaluationBarSvg } = require("./drawEvaluationBar");
+const {
+  getPieceBorderColor,
+  getPieceColor,
+  getPieceType,
+  isPieceDark,
+} = require("./themes");
 
 function drawAxisLabelsSvg(
   svg,
   options,
   board,
   theme,
-  {
-    fontSize,
-    squareSize,
-    padding,
-    axisSize,
-    headerHeight,
-    boardSize,
-    unplayedHeight,
-  },
+  { fontSize, squareSize, padding, axisSize, headerHeight, boardSize },
 ) {
   let cols = "abcdefgh".substring(0, board.size).split("");
   let rows = "12345678".substring(0, board.size).split("");
@@ -50,13 +51,18 @@ function drawAxisLabelsSvg(
     const filterId = "axisLabelShadow";
     svg.shadowFilter(filterId, 0, fontSize * 0.05, fontSize * 0.1, shadowColor);
 
-    // In vertical layout, column labels appear below the reserves strip
+    // Column labels sit directly under the board. In vertical layout the
+    // reserves panel is below them, and they're centred in the gap between
+    const gap = getReserveGap(options, { axisSize, padding });
     const colLabelY =
       padding +
       headerHeight +
       boardSize +
-      (options.verticalLayout ? unplayedHeight : 0) +
-      (padding ? (axisSize + padding) / 2 : axisSize);
+      (gap
+        ? getReserveLettersY(options, { axisSize, padding })
+        : padding
+          ? (axisSize + padding) / 2
+          : axisSize);
 
     for (let i = 0; i < board.size; i++) {
       const coord = [xAxis[i], yAxis[i]];
@@ -70,7 +76,7 @@ function drawAxisLabelsSvg(
           fontSize,
           fontFamily: options.font,
           textAnchor: "middle",
-          dy: padding ? "0.35em" : "0",
+          dy: padding || gap ? "0.35em" : "0",
           filter: filterId,
         },
       );
@@ -592,7 +598,15 @@ function drawPieceSvg(
   y = Math.round(y);
 
   const hasBorder = theme.vars["piece-border-width"] > 0;
-  const borderColor = theme.colors[`player${piece.color}border`];
+  const type = getPieceType(piece);
+  const fillColor = getPieceColor(theme, piece.color, type);
+  // A ringed piece's border is the ring's colour, and its path takes the
+  // ring's outer corners. A piece waiting in the reserve is ringed too, for
+  // a placement not yet done.
+  const isRinged = ring && !isImmovable;
+  const borderColor = isRinged
+    ? theme.colors.primary
+    : getPieceBorderColor(theme, piece.color, type);
 
   drawPieceShapeSvg(
     svg,
@@ -602,33 +616,20 @@ function drawPieceSvg(
     isImmovable,
     { pieceSize, pieceRadius, pieceSpacing, immovableSize, wallSize },
     {
-      fill: theme.colors[
-        `player${piece.color}${
-          piece.isCapstone || piece.isStanding ? "special" : "flat"
-        }`
-      ],
+      fill: fillColor,
       stroke: hasBorder ? borderColor : undefined,
       strokeWidth: hasBorder ? strokeWidth : undefined,
     },
     pieceShadowId,
     0,
-    // A ringed piece takes the ring's outer corners
-    ring && piece.square && !isImmovable
+    isRinged
       ? ring[piece.isStanding ? "wall" : "piece"].pathRadius
       : pieceRadius,
   );
 
-  // Ring, over the piece at its edge, with the border inside it
-  if (ring && piece.square && !isImmovable) {
-    const colors = {
-      primary: theme.colors.primary,
-      border: borderColor,
-      fill: theme.colors[
-        `player${piece.color}${
-          piece.isCapstone || piece.isStanding ? "special" : "flat"
-        }`
-      ],
-    };
+  // Ring, over the piece where its border is, with the fill inside it
+  if (isRinged) {
+    const colors = { primary: theme.colors.primary, fill: fillColor };
     ring[piece.isStanding ? "wall" : "piece"].layers.forEach(
       ({ color, inset, radius }) =>
         drawPieceShapeSvg(
@@ -661,11 +662,7 @@ function drawPieceSvg(
         : false;
       textFill = isTextLight ? theme.colors.textLight : theme.colors.textDark;
     } else {
-      const darknessKey =
-        piece.isCapstone || piece.isStanding
-          ? `player${piece.color}SpecialDark`
-          : `player${piece.color}FlatDark`;
-      textFill = theme[darknessKey]
+      textFill = isPieceDark(theme, piece.color, type)
         ? theme.colors.textLight
         : theme.colors.textDark;
     }
@@ -716,34 +713,35 @@ function applySwapOpeningPiecesSvg(pieces, board, options, color, type) {
 // scaled to a fractional size the two can land on different sides of a pixel,
 // leaving a line of background between them. The panel is drawn before the
 // board and runs underneath it, so the board's own edge is the only one there.
+// A panel apart from the board, below the x-axis letters, is drawn as it is.
 function drawUnplayedPanelSvg(svg, options, theme, dims) {
-  const {
-    padding,
-    axisSize,
-    headerHeight,
-    boardSize,
-    boardRadius,
-    unplayedWidth,
-    unplayedHeight,
-  } = dims;
+  const { boardSize } = dims;
+  const panel = getUnplayedPanelRect(options, dims);
+  const rect = { ...panel };
+  if (panel.joined && options.verticalLayout) {
+    rect.y -= boardSize;
+    rect.height += boardSize;
+  } else if (panel.joined) {
+    rect.x -= boardSize;
+    rect.width += boardSize;
+  }
 
   svg.path(
-    svg.roundRectPath(
-      axisSize + padding,
-      headerHeight + padding,
-      boardSize + (options.verticalLayout ? 0 : unplayedWidth),
-      boardSize + (options.verticalLayout ? unplayedHeight : 0),
-      options.verticalLayout
-        ? { bl: boardRadius, br: boardRadius }
-        : { tr: boardRadius, br: boardRadius },
-    ),
+    svg.roundRectPath(rect.x, rect.y, rect.width, rect.height, rect.corners),
     { fill: theme.colors.board3 },
   );
 
   drawEvaluationBarSvg(svg, options, theme, dims);
 }
 
-function drawUnplayedPiecesSvg(svg, options, board, theme, dims) {
+function drawUnplayedPiecesSvg(
+  svg,
+  options,
+  board,
+  theme,
+  dims,
+  hlPieces = [],
+) {
   const {
     squareSize,
     pieceSize,
@@ -762,10 +760,18 @@ function drawUnplayedPiecesSvg(svg, options, board, theme, dims) {
   } = dims;
   const pieceShadowId = "pieceShadow";
 
+  // The ring on the pieces a placement not yet done will take
+  const pieceRing = getPieceRing(
+    squareSize,
+    theme.vars["piece-border-width"] > 0 ? strokeWidth : 0,
+    pieceRadius,
+    wallSize,
+  );
+
   if (options.verticalLayout) {
     const isDBS = options.opening === "double black stack";
     const panelCenterY = Math.round(
-      padding + headerHeight + boardSize + unplayedHeight / 2,
+      getUnplayedPanelRect(options, dims).y + unplayedHeight / 2,
     );
     const boardLeftX = padding + axisSize;
     const scale = board.size / 2 - 1 + 0.125;
@@ -827,32 +833,48 @@ function drawUnplayedPiecesSvg(svg, options, board, theme, dims) {
 
     const hasBorder = theme.vars["piece-border-width"] > 0;
     allPiecesToDraw.forEach(({ piece, cx, cy }) => {
-      const borderColor = theme.colors[`player${piece.color}border`];
-      if (piece.isCapstone) {
-        svg.openGroup({ filter: pieceShadowId });
-        svg.circle(cx, cy, pieceSize / 2, {
-          fill: theme.colors[`player${piece.color}special`],
+      const type = getPieceType(piece);
+      const fill = getPieceColor(theme, piece.color, type);
+      const isRinged = hlPieces.includes(piece);
+      const ring = pieceRing.piece;
+      const borderColor = isRinged
+        ? theme.colors.primary
+        : getPieceBorderColor(theme, piece.color, type);
+      // The piece's shape, shrunk by `inset` on every side
+      const shape = (style, filter, inset = 0, radius = pieceRadius) => {
+        svg.openGroup({ filter });
+        if (piece.isCapstone) {
+          svg.circle(cx, cy, pieceSize / 2 - inset, style);
+        } else {
+          svg.path(
+            svg.roundRectPath(
+              cx - Math.round(pieceSize / 2) + inset,
+              cy - Math.round(pieceSize / 2) + inset,
+              pieceSize - inset * 2,
+              pieceSize - inset * 2,
+              Math.min(radius, pieceSize / 2 - inset),
+            ),
+            style,
+          );
+        }
+        svg.closeGroup();
+      };
+      shape(
+        {
+          fill,
           stroke: hasBorder ? borderColor : undefined,
           strokeWidth: hasBorder ? strokeWidth : undefined,
-        });
-        svg.closeGroup();
-      } else {
-        svg.openGroup({ filter: pieceShadowId });
-        svg.path(
-          svg.roundRectPath(
-            cx - Math.round(pieceSize / 2),
-            cy - Math.round(pieceSize / 2),
-            pieceSize,
-            pieceSize,
-            pieceRadius,
-          ),
-          {
-            fill: theme.colors[`player${piece.color}flat`],
-            stroke: hasBorder ? borderColor : undefined,
-            strokeWidth: hasBorder ? strokeWidth : undefined,
-          },
+        },
+        pieceShadowId,
+        0,
+        isRinged ? ring.pathRadius : pieceRadius,
+      );
+      // Ring, over the piece where its border is, with the fill inside it
+      if (isRinged) {
+        const colors = { primary: theme.colors.primary, fill };
+        ring.layers.forEach(({ color, inset, radius }) =>
+          shape({ fill: colors[color] }, undefined, inset, radius),
         );
-        svg.closeGroup();
       }
     });
     return;
@@ -886,6 +908,7 @@ function drawUnplayedPiecesSvg(svg, options, board, theme, dims) {
           strokeWidth,
           pieceShadowId,
           axisLabelInsetPx: 0,
+          ring: hlPieces.includes(piece) ? pieceRing : null,
         });
       });
     });

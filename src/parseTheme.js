@@ -1,6 +1,6 @@
 const { isString } = require("lodash");
 const { isDark } = require("./colors");
-const { themes } = require("./themes");
+const { themes, getPieceColor } = require("./themes");
 
 function computeThemeBooleans(theme) {
   var c = theme.colors;
@@ -16,6 +16,10 @@ function computeThemeBooleans(theme) {
   if (c.player1special) theme.player1SpecialDark = isDark(c.player1special);
   if (c.player2flat) theme.player2FlatDark = isDark(c.player2flat);
   if (c.player2special) theme.player2SpecialDark = isDark(c.player2special);
+  [1, 2].forEach((player) => {
+    const wall = getPieceColor(theme, player, "wall");
+    if (wall) theme[`player${player}WallDark`] = isDark(wall);
+  });
   if (c.board1) theme.board1Dark = isDark(c.board1);
   if (c.board2) theme.board2Dark = isDark(c.board2);
   if (c.board3 && theme.board3Dark === undefined)

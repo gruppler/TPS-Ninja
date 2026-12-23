@@ -2,7 +2,12 @@ const fs = require("fs");
 const { Board } = require("./Board");
 const { Ply } = require("./Ply");
 const { isArray, isString, last } = require("lodash");
-const { pieceSizes, textSizes } = require("./drawUtils");
+const {
+  pieceSizes,
+  textSizes,
+  getPieceStrokeWidth,
+  getReserveGapExtra,
+} = require("./drawUtils");
 const { sanitizeOptions } = require("./options");
 const { parseTheme } = require("./parseTheme");
 const { SvgBuilder } = require("./SvgBuilder");
@@ -92,8 +97,9 @@ const TPStoSVGString = function (options = {}) {
     W: [0, (squareSize - roadSize) / 2],
   };
 
-  const strokeWidth = Math.round(
-    theme.vars["piece-border-width"] * squareSize * 0.013,
+  const strokeWidth = getPieceStrokeWidth(
+    theme.vars["piece-border-width"],
+    squareSize,
   );
   const shadowOffset = strokeWidth / 2 + Math.round(squareSize * 0.02);
   const shadowBlur = strokeWidth + Math.round(squareSize * 0.03);
@@ -134,7 +140,12 @@ const TPStoSVGString = function (options = {}) {
 
   const canvasWidth = unplayedWidth + axisSize + boardSize + padding * 2;
   const canvasHeight =
-    headerHeight + axisSize + boardSize + unplayedHeight + padding * 2;
+    headerHeight +
+    axisSize +
+    boardSize +
+    unplayedHeight +
+    getReserveGapExtra(options, { axisSize, padding }) +
+    padding * 2;
 
   if (options.transparent) {
     options.bgAlpha = 0;
@@ -243,7 +254,7 @@ const TPStoSVGString = function (options = {}) {
 
   // Unplayed Pieces
   if (options.unplayedPieces) {
-    drawUnplayedPiecesSvg(svg, options, board, theme, dims);
+    drawUnplayedPiecesSvg(svg, options, board, theme, dims, hlPieces);
   }
 
   return svg.toString();

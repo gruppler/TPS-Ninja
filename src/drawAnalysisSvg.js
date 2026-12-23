@@ -2,6 +2,7 @@ const { coordToCanvas } = require("./drawUtils");
 const {
   computeArrowDrops,
   computeArrowGeometry,
+  getPlacementOutline,
   getPlayerFlatOpaqueColor,
   getStrengthScale,
   getGroupOffsets,
@@ -9,6 +10,7 @@ const {
   groupPlacementsByCoord,
   prepareAnalysisData,
 } = require("./drawAnalysis");
+const { getPieceBorderColor, getPieceColor } = require("./themes");
 
 function drawAnalysisSvg(
   svg,
@@ -25,7 +27,7 @@ function drawAnalysisSvg(
   });
   if (!prepared) return;
 
-  const { size, layoutParams, placements, arrows, getStackHeight, getStackInfo } = prepared;
+  const { size, layoutParams, placements, arrows, getStackHeight, getStackInfo, getStackColors } = prepared;
 
   const ghostStrokeWidth = Math.round(
     theme.vars["piece-border-width"] * squareSize * 0.013 * 0.5
@@ -40,6 +42,12 @@ function drawAnalysisSvg(
     const offsets = getGroupOffsets(group.length, squareSize);
     const scale = 0.75;
     const ghostStrokeScaled = Math.round(ghostStrokeWidth * scale);
+    const outline = getPlacementOutline(squareSize, ghostStrokeScaled);
+    const outlineStyle = {
+      fill: "none",
+      stroke: theme.colors.primary,
+      strokeWidth: outline.width,
+    };
     const hasBorder = ghostStrokeScaled > 0;
 
     group.forEach((p, i) => {
@@ -58,14 +66,20 @@ function drawAnalysisSvg(
             : 1
           : board.player;
 
-      const borderColor = theme.colors[`player${plyColor}border`];
+      const borderColor = getPieceBorderColor(theme, plyColor, "flat");
 
       if (p.move.ply.specialPiece === "C") {
         const r = Math.round(squareSize * 0.17 * visualScale);
         svg.circle(cx, cy, r, {
-          fill: theme.colors[`player${plyColor}special`],
-          stroke: hasBorder ? borderColor : undefined,
+          fill: getPieceColor(theme, plyColor, "cap"),
+          stroke: hasBorder
+            ? getPieceBorderColor(theme, plyColor, "cap")
+            : undefined,
           strokeWidth: hasBorder ? ghostStrokeScaled : undefined,
+          opacity: p.strength,
+        });
+        svg.circle(cx, cy, r + outline.offset, {
+          ...outlineStyle,
           opacity: p.strength,
         });
       } else if (p.move.ply.specialPiece === "S") {
@@ -80,10 +94,22 @@ function drawAnalysisSvg(
         svg.path(
           svg.roundRectPath(Math.round(-w / 2), Math.round(-h / 2), w, h, wallRx),
           {
-            fill: theme.colors[`player${plyColor}special`],
-            stroke: hasBorder ? borderColor : undefined,
+            fill: getPieceColor(theme, plyColor, "wall"),
+            stroke: hasBorder
+              ? getPieceBorderColor(theme, plyColor, "wall")
+              : undefined,
             strokeWidth: hasBorder ? ghostStrokeScaled : undefined,
           }
+        );
+        svg.path(
+          svg.roundRectPath(
+            Math.round(-w / 2) - outline.offset,
+            Math.round(-h / 2) - outline.offset,
+            w + outline.offset * 2,
+            h + outline.offset * 2,
+            wallRx + outline.offset
+          ),
+          outlineStyle
         );
         svg.closeGroup();
       } else {
@@ -97,6 +123,16 @@ function drawAnalysisSvg(
             strokeWidth: hasBorder ? ghostStrokeScaled : undefined,
             opacity: p.strength,
           }
+        );
+        svg.path(
+          svg.roundRectPath(
+            Math.round(cx - sz / 2) - outline.offset,
+            Math.round(cy - sz / 2) - outline.offset,
+            sz + outline.offset * 2,
+            sz + outline.offset * 2,
+            flatRx + outline.offset
+          ),
+          { ...outlineStyle, opacity: p.strength }
         );
       }
     });
@@ -134,10 +170,23 @@ function drawAnalysisSvg(
     const plyColor = board.player;
 
     const arrowColor = getPlayerFlatOpaqueColor(theme, plyColor);
-    const borderColor = theme.colors[`player${plyColor}border`];
-    const textColor = theme[`player${plyColor}FlatDark`]
-      ? theme.colors.textLight
-      : theme.colors.textDark;
+    const borderColor = getPieceBorderColor(theme, plyColor, "flat");
+    // A count's colour on a player's flat: a drop's player, else the mover's
+    const getTextColor = (color) =>
+      theme[`player${color || plyColor}FlatDark`]
+        ? theme.colors.textLight
+        : theme.colors.textDark;
+    // A drop's disc, as its player's flat
+    const drawDropDisc = (drop, dropR) => {
+      const color = drop.color || plyColor;
+      svg.circle(drop.x, drop.y, dropR, {
+        fill: getPlayerFlatOpaqueColor(theme, color),
+        stroke: hasArrowBorder
+          ? getPieceBorderColor(theme, color, "flat")
+          : undefined,
+        strokeWidth: hasArrowBorder ? borderWidth : undefined,
+      });
+    };
     const strokeScale =
       scale === null || scale === undefined ? getStrengthScale(strength) : scale;
     const coreLineWidth = lineWidth * strokeScale;
@@ -159,32 +208,18 @@ function drawAnalysisSvg(
       });
     }
 
-    // Arrowhead and markers
-    svg.polygon(
-      [[finalTipX, finalTipY], [lx, ly], [rx, ry]],
-      {
-        fill: arrowColor,
-        stroke: hasArrowBorder ? borderColor : undefined,
-        strokeWidth: hasArrowBorder ? borderWidth : undefined,
-      }
-    );
-
     const drops = computeArrowDrops(
       geometry,
       layoutParams,
       squareSize,
-      getStackHeight
+      getStackHeight,
+      getStackColors
     );
-    if (drops) {
-      const {
-        dropR,
-        dropFontSize,
-        pickupTriangle,
-        pickupLabel,
-        intermediateDrops,
-        finalDropLabel,
-      } = drops;
 
+    // The pickup triangle under the arrowhead, which covers its tip where a
+    // short arrow's reaches that far
+    if (drops) {
+      const { pickupTriangle } = drops;
       svg.polygon(
         [
           [pickupTriangle.tipX, pickupTriangle.tipY],
@@ -197,6 +232,25 @@ function drawAnalysisSvg(
           strokeWidth: hasArrowBorder ? borderWidth : undefined,
         }
       );
+    }
+
+    // Arrowhead and markers
+    svg.polygon(
+      [[finalTipX, finalTipY], [lx, ly], [rx, ry]],
+      {
+        fill: arrowColor,
+        stroke: hasArrowBorder ? borderColor : undefined,
+        strokeWidth: hasArrowBorder ? borderWidth : undefined,
+      }
+    );
+
+    if (drops) {
+      const {
+        dropFontSize,
+        pickupLabel,
+        intermediateDrops,
+        finalDropLabel,
+      } = drops;
 
       if (pickupLabel) {
         textItems.push({
@@ -208,16 +262,12 @@ function drawAnalysisSvg(
       }
 
       intermediateDrops.forEach((drop) => {
-        svg.circle(drop.x, drop.y, dropR, {
-          fill: arrowColor,
-          stroke: hasArrowBorder ? borderColor : undefined,
-          strokeWidth: hasArrowBorder ? borderWidth : undefined,
-        });
         textItems.push({
           x: drop.x,
           y: drop.y,
           text: drop.text,
           size: dropFontSize,
+          color: drop.color,
         });
       });
 
@@ -227,20 +277,36 @@ function drawAnalysisSvg(
           y: finalDropLabel.y,
           text: finalDropLabel.text,
           size: dropFontSize,
+          color: finalDropLabel.color,
         });
       }
     }
 
-    // Core line on top of arrow shapes to cover marker/head borders
-    svg.line(x1, y1, baseX, baseY, {
-      stroke: arrowColor,
-      strokeWidth: coreLineWidth,
-      lineCap: "round",
-    });
+    // Core line on top of arrow shapes to cover marker/head borders (a line
+    // with no length, on a short arrow, is the dot its round ends make, which
+    // clears the arrowhead's border from behind the count)
+    if (x1 === baseX && y1 === baseY) {
+      svg.circle(baseX, baseY, coreLineWidth / 2, { fill: arrowColor });
+    } else {
+      svg.line(x1, y1, baseX, baseY, {
+        stroke: arrowColor,
+        strokeWidth: coreLineWidth,
+        lineCap: "round",
+      });
+    }
+
+    // The drops' discs over the line, which would otherwise cross them:
+    // each keeps its whole border, and its own colour where that's the
+    // other player's
+    if (drops) {
+      drops.intermediateDrops.forEach((drop) =>
+        drawDropDisc(drop, drops.dropR)
+      );
+    }
 
     textItems.forEach((item) => {
       svg.text(item.x, item.y, item.text, {
-        fill: textColor,
+        fill: getTextColor(item.color),
         fontSize: item.size,
         fontFamily: options.font,
         textAnchor: "middle",

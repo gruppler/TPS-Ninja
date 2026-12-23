@@ -2,7 +2,13 @@ const { createCanvas } = require("canvas");
 const { Board } = require("./Board");
 const { Ply } = require("./Ply");
 const { isArray, last } = require("lodash");
-const { pieceSizes, textSizes, computeCanvasDimensions } = require("./drawUtils");
+const {
+  pieceSizes,
+  textSizes,
+  computeCanvasDimensions,
+  getPieceStrokeWidth,
+  getReserveGapExtra,
+} = require("./drawUtils");
 const { sanitizeOptions } = require("./options");
 const { parseTheme } = require("./parseTheme");
 const { drawHeader } = require("./drawHeader");
@@ -82,8 +88,9 @@ const TPStoCanvas = function (options = {}) {
     W: [0, (squareSize - roadSize) / 2],
   };
 
-  const strokeWidth = Math.round(
-    theme.vars["piece-border-width"] * squareSize * 0.013,
+  const strokeWidth = getPieceStrokeWidth(
+    theme.vars["piece-border-width"],
+    squareSize,
   );
   const shadowOffset = strokeWidth / 2 + Math.round(squareSize * 0.02);
   const shadowBlur = strokeWidth + Math.round(squareSize * 0.03);
@@ -124,7 +131,12 @@ const TPStoCanvas = function (options = {}) {
 
   const canvasWidth = unplayedWidth + axisSize + boardSize + padding * 2;
   const canvasHeight =
-    headerHeight + axisSize + boardSize + unplayedHeight + padding * 2;
+    headerHeight +
+    axisSize +
+    boardSize +
+    unplayedHeight +
+    getReserveGapExtra(options, { axisSize, padding }) +
+    padding * 2;
 
   if (options.transparent) {
     options.bgAlpha = 0;
@@ -231,7 +243,7 @@ const TPStoCanvas = function (options = {}) {
 
   // Unplayed Pieces
   if (options.unplayedPieces) {
-    drawUnplayedPieces(ctx, options, board, theme, drawPiece, dims);
+    drawUnplayedPieces(ctx, options, board, theme, drawPiece, dims, hlPieces);
   }
 
   canvas.ctx = ctx;

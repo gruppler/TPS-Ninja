@@ -63,7 +63,7 @@ imageHeight     [number] Maximum image height in pixels (overrides imageSize)
 textSize        [xs|sm|md|lg|xl] Text size
 bgAlpha         [0, 1] Background opacity
 hlSquares       [true|false] Highlight last ply's squares
-hlPieces        [true|false] Outline last ply's pieces instead of its squares
+hlPieces        [true|false] Outline last ply's pieces, instead of its squares unless hlSquares is true
 axisLabels      [true|false] Show board coordinate labels
 axisLabelsSmall [true|false] Show board coordinate labels inside the board
 turnIndicator   [true|false] Show turn indicator and player names
@@ -149,7 +149,7 @@ imageHeight    [number] Maximum image height in pixels (overrides imageSize)
 textSize       [xs|sm|md|lg|xl] Text size
 transparent    [true|false] Transparent background
 hlSquares      [true|false] Highlight last ply's squares
-hlPieces       [true|false] Outline last ply's pieces instead of its squares
+hlPieces       [true|false] Outline last ply's pieces, instead of its squares unless hlSquares is true
 axisLabels     [true|false] Show board coordinate labels
 turnIndicator  [true|false] Show turn indicator and player names
 hideTurnIndicator [true|false] Hide the turn indicator, keeping the rest of the header
@@ -178,7 +178,7 @@ suggestions    [JSON] Array of analysis suggestions to overlay on the board
                  wins1         Player 1 wins (for opening book suggestions)
                  wins2         Player 2 wins (for opening book suggestions)
                  draws         Draws (for opening book suggestions)
-               Placements render as ghost pieces; movements render as arrows
+               Placements render as ghost pieces outlined in the primary color; movements render as arrows
 suggestionsByFrame [JSON] Per-frame suggestions for animated GIFs
                Array where index 0 applies to the initial frame and each
                subsequent index applies to each ply frame in order.

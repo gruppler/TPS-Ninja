@@ -51,6 +51,10 @@ function sanitizeOptions(options) {
     options.delayAnalysis = options.delayAnalysisByFrame;
   }
 
+  // Whether the caller asked for the squares themselves (see below)
+  const hlSquaresGiven =
+    options.hasOwnProperty("hlSquares") && options.hlSquares !== undefined;
+
   for (const key in defaults) {
     if (options.hasOwnProperty(key)) {
       if (key === "highlighter" && isString(options[key])) {
@@ -157,8 +161,9 @@ function sanitizeOptions(options) {
   if (options.axisLabels && options.axisLabelsSmall) {
     options.centerStackCounts = true;
   }
-  // The last ply is shown by its pieces or by its squares, not both
-  if (options.hlPieces) {
+  // hlPieces alone shows the last ply by its pieces instead of its squares;
+  // with hlSquares given as well, each is shown as it says
+  if (options.hlPieces && !hlSquaresGiven) {
     options.hlSquares = false;
   }
   return options;
