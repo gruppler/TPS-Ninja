@@ -6,6 +6,18 @@ import isString from "lodash-es/isString.js";
 import { sanitizeOptions } from "./options.js";
 import { TPStoCanvas } from "./TPStoCanvas.js";
 
+// A by-frame option: an array, or the same as JSON, or null
+function parseByFrame(value) {
+  if (isString(value)) {
+    try {
+      value = JSON.parse(value);
+    } catch (error) {
+      return null;
+    }
+  }
+  return isArray(value) ? value : null;
+}
+
 export const TPStoGIF = function (args, streamTo = null) {
   let options;
   if (isArray(args)) {
@@ -55,6 +67,21 @@ export const TPStoGIF = function (args, streamTo = null) {
   }
   delete options.wdlsByFrame;
 
+  // Each position's highlights and arrows, as the highlighter and arrows
+  // options take them, by frame as suggestionsByFrame is
+  const highlighterByFrame = parseByFrame(options.highlighterByFrame);
+  delete options.highlighterByFrame;
+  const arrowsByFrame = parseByFrame(options.arrowsByFrame);
+  delete options.arrowsByFrame;
+  function setAnnotations(index) {
+    if (highlighterByFrame) {
+      options.highlighter = highlighterByFrame[index] || null;
+    }
+    if (arrowsByFrame) {
+      options.arrows = arrowsByFrame[index] || null;
+    }
+  }
+
   const delayAnalysis = options.delayAnalysis && suggestionsByFrame;
 
   function hasSuggestions(s) {
@@ -100,6 +127,7 @@ export const TPStoGIF = function (args, streamTo = null) {
     }
   }
 
+  setAnnotations(0);
   let canvas = TPStoCanvas(options);
   let tps = canvas.tps;
   const encoder = new GIFEncoder(
@@ -163,6 +191,7 @@ export const TPStoGIF = function (args, streamTo = null) {
       : options.wdl;
     options.evaluation = frameEvaluation;
     options.wdl = frameWdl;
+    setAnnotations(frameIndex);
 
     if (delayAnalysis && hasSuggestions(frameSuggestions)) {
       // Render ply frame without suggestions

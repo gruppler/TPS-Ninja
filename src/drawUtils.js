@@ -1,5 +1,5 @@
 import { createCanvas } from "canvas";
-import { transformBoardXY } from "./boardTransform.js";
+import { normalizeBoardTransform, transformBoardXY } from "./boardTransform.js";
 
 export const pieceSizes = {
   xs: 12,
@@ -440,4 +440,37 @@ export function roundRect(ctx, x, y, width, height, radius) {
   ctx.lineTo(x, y + radii.tl);
   ctx.quadraticCurveTo(x, y, x + radii.tl, y);
   ctx.closePath();
+}
+
+const highlighterCache = new WeakMap();
+
+// The highlighter's colors by square of the board as drawn. Its squares are
+// those of the untransformed board, as the hl ply's and the arrows' are, so
+// a transform moves them with the pieces.
+export function getHighlighter(options, size) {
+  const highlighter = options.highlighter;
+  if (!highlighter) {
+    return null;
+  }
+  const [rotate, flip] = normalizeBoardTransform(options.transform);
+  if (!rotate && !flip) {
+    return highlighter;
+  }
+  const key = `${size}:${rotate}:${flip}`;
+  const cached = highlighterCache.get(highlighter);
+  if (cached && cached.key === key) {
+    return cached.squares;
+  }
+  const squares = {};
+  for (const coord in highlighter) {
+    const x = "abcdefgh".indexOf(coord[0]);
+    const y = parseInt(coord.slice(1), 10) - 1;
+    if (x < 0 || isNaN(y)) {
+      continue;
+    }
+    const t = transformBoardXY(x, y, size, [rotate, flip]);
+    squares["abcdefgh"[t.x] + (t.y + 1)] = highlighter[coord];
+  }
+  highlighterCache.set(highlighter, { key, squares });
+  return squares;
 }

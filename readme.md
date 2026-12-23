@@ -205,6 +205,9 @@ verticalLayoutStyle [compact|full] How the vertical layout is laid out (default 
                   coordinate numbers is wide
 padding         [true|false] Pad the image
 highlighter     [JSON] Square coordinates mapped to color, overrides highlight
+arrows          [JSON] Drawn arrows, each { "from", "to", "color" }, along a
+                rank or file, in untransformed square coordinates
+arrowOpacity    [0-100] Opacity of the drawn arrows (default 75)
 suggestions     [JSON] Array of analysis suggestions to overlay on the board
                 Each element can be a PTN string or an object with:
                   ptn|ply       PTN string of the suggested move
@@ -310,6 +313,9 @@ padding        [true|false] Pad the image
 boardEvalBar   [true|false] Show evaluation bar in unplayed area
 evaluation     [number] Position evaluation from -100 to 100
 highlighter    [JSON] Square coordinates mapped to color, overrides highlight
+arrows         [JSON] Drawn arrows, each { "from", "to", "color" }, along a
+               rank or file, in untransformed square coordinates
+arrowOpacity   [0-100] Opacity of the drawn arrows (default 75)
 suggestions    [JSON] Array of analysis suggestions to overlay on the board
                Each element can be a PTN string or an object with:
                  ptn|ply       PTN string of the suggested move
@@ -325,6 +331,10 @@ suggestionsByFrame [JSON] Per-frame suggestions for animated GIFs
                Array where index 0 applies to the initial frame and each
                subsequent index applies to each ply frame in order.
                Each frame value uses the same format as `suggestions`.
+highlighterByFrame [JSON] Per-frame highlighter, indexed as suggestionsByFrame
+               Each frame value uses the same format as `highlighter`.
+arrowsByFrame  [JSON] Per-frame drawn arrows, indexed as suggestionsByFrame
+               Each frame value uses the same format as `arrows`.
 evaluationsByFrame [JSON] Per-frame evaluation values for animated GIFs
                Array where index 0 applies to the initial frame and each
                subsequent index applies to each ply frame in order.
