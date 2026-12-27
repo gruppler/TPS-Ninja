@@ -3,7 +3,7 @@ const {
   groupOverlappingArrows,
   prepareDrawnArrows,
 } = require("./drawAnalysis");
-const { annotationBorderColor } = require("./colors");
+const { annotationBorderColor, splitAlpha } = require("./colors");
 
 // Drawn arrows (options.arrows), as drawArrows in drawArrowsPNG.js draws them
 function drawArrowsSvg(
@@ -53,10 +53,12 @@ function drawArrowsSvg(
       ry,
       lineWidth,
     } = geometry;
-    const fill = color || theme.colors.primary;
+    // A see-through color fades the whole arrow, drawn in it opaque: its
+    // outline lies under its shaft, and would show through it
+    const { color: fill, alpha } = splitAlpha(color || theme.colors.primary);
     const border = annotationBorderColor(fill);
 
-    svg.openGroup({ opacity });
+    svg.openGroup({ opacity: opacity * alpha });
     if (borderWidth > 0) {
       svg.line(x1, y1, baseX, baseY, {
         stroke: border,

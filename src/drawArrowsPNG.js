@@ -4,7 +4,7 @@ const {
   groupOverlappingArrows,
   prepareDrawnArrows,
 } = require("./drawAnalysis");
-const { annotationBorderColor } = require("./colors");
+const { annotationBorderColor, splitAlpha } = require("./colors");
 
 // Drawn arrows (options.arrows): the suggestion arrows' shape and lanes, in
 // each arrow's own color with a darker or lighter outline, at full width and
@@ -60,7 +60,9 @@ function drawArrows(
       ry,
       lineWidth,
     } = geometry;
-    const fill = color || theme.colors.primary;
+    // A see-through color fades the whole arrow, drawn in it opaque: its
+    // outline lies under its shaft, and would show through it
+    const { color: fill, alpha } = splitAlpha(color || theme.colors.primary);
     const border = annotationBorderColor(fill);
 
     const offscreen = createCanvas(width, height);
@@ -98,7 +100,7 @@ function drawArrows(
     octx.stroke();
 
     ctx.save();
-    ctx.globalAlpha = opacity;
+    ctx.globalAlpha = opacity * alpha;
     ctx.drawImage(offscreen, 0, 0);
     ctx.restore();
   });

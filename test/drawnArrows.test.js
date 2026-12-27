@@ -78,6 +78,32 @@ test("arrowOpacity sets the arrows' opacity", () => {
   );
 });
 
+test("a see-through color fades the whole arrow, its outline with it", () => {
+  // 0x33 is a fifth
+  const arrows = [{ from: "b1", to: "b5", color: "#ff000033" }];
+  const svg = TPStoSVGString({ tps: EMPTY, arrows, arrowOpacity: 50 });
+  const [{ opacity, elements }] = arrowGroups(svg, ["#ff0000"]);
+  assert.ok(Math.abs(Number(opacity) - 0.1) < 0.001, opacity);
+  assert.equal(elements[0].stroke, annotationBorderColor("#ff0000"));
+
+  // In the PNG, the shaft's middle is a tenth of the way to red
+  const shaft = elements[2];
+  const x = Math.round(Number(shaft.x1));
+  const y = Math.round((Number(shaft.y1) + Number(shaft.y2)) / 2);
+  const pixel = (options) => [
+    ...TPStoCanvas({ tps: EMPTY, ...options }).ctx.getImageData(x, y, 1, 1)
+      .data,
+  ];
+  const board = pixel({});
+  const drawn = pixel({ arrows, arrowOpacity: 50 });
+  [255, 0, 0].forEach((c, i) =>
+    assert.ok(
+      Math.abs(drawn[i] - (board[i] * 0.9 + c * 0.1)) <= 2,
+      `channel ${i}: ${drawn[i]}`,
+    ),
+  );
+});
+
 test("arrows along the same line fan out side by side", () => {
   const svg = render({
     arrows: [

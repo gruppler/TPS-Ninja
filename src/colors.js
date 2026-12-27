@@ -85,6 +85,16 @@ function lighten(color, percent) {
   );
 }
 
+// A hex color's own opacity, from 0 to 1, and the color without it
+function splitAlpha(color) {
+  const { r, g, b, a } = parseHexRgba(color);
+  return {
+    color:
+      "#" + (0x1000000 + r * 0x10000 + g * 0x100 + b).toString(16).slice(1),
+    alpha: a,
+  };
+}
+
 // The outline of a drawn arrow in the given color, as PTN Ninja draws it on
 // the board: lighter around a very dark color, darker around any other
 function annotationBorderColor(color) {
@@ -103,3 +113,4 @@ exports.parseHexRgba = parseHexRgba;
 exports.compositeColors = compositeColors;
 exports.lighten = lighten;
 exports.annotationBorderColor = annotationBorderColor;
+exports.splitAlpha = splitAlpha;
