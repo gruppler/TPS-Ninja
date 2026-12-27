@@ -19,6 +19,7 @@ const {
   drawUnplayedPiecesSvg,
 } = require("./drawBoardSvg");
 const { drawAnalysisSvg } = require("./drawAnalysisSvg");
+const { drawArrowsSvg } = require("./drawArrowsSvg");
 
 const TPStoSVG = function (args, streamTo = null) {
   let options;
@@ -250,6 +251,11 @@ const TPStoSVGString = function (options = {}) {
   // Analysis Suggestions
   if (options.suggestions && isArray(options.suggestions)) {
     drawAnalysisSvg(svg, options, board, theme, dims);
+  }
+
+  // Drawn arrows
+  if (options.arrows && isArray(options.arrows)) {
+    drawArrowsSvg(svg, options, board, theme, dims);
   }
 
   // Unplayed Pieces
