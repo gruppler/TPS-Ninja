@@ -207,5 +207,4 @@ caps1          Override number of cap stones for Player 1
 flats1         Override number of flat stones for Player 1
 caps2          Override number of cap stones for Player 2
 flats2         Override number of flat stones for Player 2
->>>>>>> c717f4f (docs: add imageWidth and imageHeight to readme)
 ```
